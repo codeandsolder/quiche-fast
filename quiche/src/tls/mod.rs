@@ -821,7 +821,7 @@ impl Handshake {
             2..=4 | 11..=14 | 16 => Err(Error::Done),
             // SSL_ERROR_EARLY_DATA_REJECTED
             15 => {
-                self.reset_early_data_reject();
+                self.reset_early_data_reject()?;
                 self.early_data_rejected = true;
                 Err(Error::Done)
             },

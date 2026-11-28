@@ -61,7 +61,7 @@ jobs:
       - name: Install qlog-dancer dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install libexpat1-dev libfreetype6-dev libfontconfig1-dev
+          sudo apt-get install libexpat1-dev libfreetype6-dev libfontconfig1-dev ripgrep
 
       - name: Unused dependency check
         uses: bnjbvr/cargo-machete@e63e5dc335b5b238aca9fd9b79650a1f5ee45f42 # main
