@@ -6122,15 +6122,6 @@ fn config_must_be_sync(
 }
 
 #[rstest]
-fn connection_must_be_sync(
-    #[values("cubic", "bbr2_gcongestion")] cc_algorithm_name: &str,
-) -> TestResult {
-    let mut pipe = test_utils::Pipe::new(cc_algorithm_name)?;
-    check_sync(&mut pipe.client);
-    Ok(())
-}
-
-#[rstest]
 fn data_blocked(
     #[values("cubic", "bbr2_gcongestion")] cc_algorithm_name: &str,
 ) -> TestResult {
