@@ -170,10 +170,10 @@ impl Handshake {
         }
     }
 
-    pub fn reset_early_data_reject(&mut self) {
-        // SAFETY: The live SSL is exclusively borrowed and the operation
-        // is called after the backend reports early-data rejection.
-        unsafe { SSL_reset_early_data_reject(self.ptr.as_ptr()) };
+    pub fn reset_early_data_reject(&mut self) -> Result<()> {
+        // SAFETY: The live SSL is exclusively borrowed; native validates
+        // that the connection is in the early-data-rejected state.
+        map_result(unsafe { SSL_reset_early_data_reject(self.ptr.as_ptr()) })
     }
 
     pub fn curve(&self) -> Option<String> {
@@ -426,7 +426,7 @@ extern "C" {
         ssl: *mut SSL, key_method: *const SSL_PRIVATE_KEY_METHOD,
     );
 
-    fn SSL_reset_early_data_reject(ssl: *mut SSL);
+    fn SSL_reset_early_data_reject(ssl: *mut SSL) -> c_int;
 
     fn SSL_in_early_data(ssl: *const SSL) -> c_int;
 
