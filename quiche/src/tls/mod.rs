@@ -492,7 +492,7 @@ impl Handshake {
     }
 
     pub fn init(&mut self, is_server: bool) -> Result<()> {
-        self.set_state(is_server);
+        self.set_state(is_server)?;
 
         self.set_min_proto_version(TLS1_3_VERSION)?;
         self.set_max_proto_version(TLS1_3_VERSION)?;
@@ -518,16 +518,16 @@ impl Handshake {
         }
     }
 
-    pub fn set_state(&mut self, is_server: bool) {
-        // SAFETY: The live SSL is exclusively borrowed; both calls configure
-        // its endpoint role before the handshake.
-        unsafe {
+    pub fn set_state(&mut self, is_server: bool) -> Result<()> {
+        // SAFETY: The live SSL is exclusively borrowed; both calls validate
+        // the immutable endpoint role and return a native status.
+        map_result(unsafe {
             if is_server {
-                SSL_set_accept_state(self.ptr.as_ptr());
+                SSL_set_accept_state(self.ptr.as_ptr())
             } else {
-                SSL_set_connect_state(self.ptr.as_ptr());
+                SSL_set_connect_state(self.ptr.as_ptr())
             }
-        }
+        })
     }
 
     pub fn set_quic_method(&mut self) -> Result<()> {
@@ -843,9 +843,6 @@ impl Handshake {
 // SAFETY: Handshake owns the SSL reference; moving transfers ownership.
 // The temporary callback slot cannot outlive the exclusive TLS operation.
 unsafe impl Send for Handshake {}
-// SAFETY: Shared access exposes only read-only SSL queries and borrowed
-// immutable data. State-changing TLS operations require an exclusive borrow.
-unsafe impl Sync for Handshake {}
 
 impl Drop for Handshake {
     fn drop(&mut self) {
@@ -1341,8 +1338,8 @@ extern "C" {
 
     fn SSL_get_error(ssl: *const SSL, ret_code: c_int) -> c_int;
 
-    fn SSL_set_accept_state(ssl: *mut SSL);
-    fn SSL_set_connect_state(ssl: *mut SSL);
+    fn SSL_set_accept_state(ssl: *mut SSL) -> c_int;
+    fn SSL_set_connect_state(ssl: *mut SSL) -> c_int;
 
     fn SSL_get0_param(ssl: *mut SSL) -> *mut X509_VERIFY_PARAM;
 
@@ -1448,6 +1445,20 @@ use boringssl::TLS_ERROR;
 #[cfg(test)]
 mod tests {
     use super::select_offered_alpn;
+    use super::Context;
+
+    #[test]
+    fn endpoint_role_cannot_be_changed() -> crate::Result<()> {
+        let mut ctx = Context::new()?;
+        for server in [false, true] {
+            let mut handshake = ctx.new_handshake()?;
+            handshake.set_state(server)?;
+            handshake.set_state(server)?;
+            assert_eq!(handshake.set_state(!server), Err(crate::Error::TlsFail));
+            handshake.set_state(server)?;
+        }
+        Ok(())
+    }
 
     #[test]
     fn offered_alpn_selection_preserves_peer_order_and_validates_entire_list(

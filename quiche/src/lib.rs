@@ -1723,6 +1723,14 @@ struct ConnectionCounters {
 }
 
 /// A QUIC connection.
+///
+/// A connection may move between threads, but its native TLS state must not
+/// be accessed concurrently through shared references.
+///
+/// ```compile_fail
+/// fn requires_sync<T: Sync>() {}
+/// requires_sync::<quiche::Connection>();
+/// ```
 pub struct Connection<F = DefaultBufFactory>
 where
     F: BufFactory,
