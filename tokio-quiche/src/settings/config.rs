@@ -282,7 +282,7 @@ fn quiche_config_with_tls(
                 btls::ssl::SslCredential::new_raw_public_key()?;
             credential_builder.set_spki_bytes(Some(&raw_public_key))?;
             credential_builder.set_private_key(&pkey)?;
-            let credential = credential_builder.build();
+            let credential = credential_builder.build()?;
 
             let mut ssl_ctx_builder =
                 btls::ssl::SslContextBuilder::new(btls::ssl::SslMethod::tls())?;

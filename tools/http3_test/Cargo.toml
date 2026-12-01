@@ -12,5 +12,5 @@ test_resets = []
 log = "0.4"
 mio = { version = "1.0", features = ["net", "os-poll"] }
 quiche = { path = "../../quiche" }
-btls = { git = "https://github.com/codeandsolder/btls-fast.git", rev = "b3fff76884844d084ecd9e606abb9eb433234416" }
+btls = { git = "https://github.com/codeandsolder/btls-fast.git", rev = "8b7e25d5fddcb7ae8a7b82fd8c4a995d6d57f79e" }
 url = "2.5.9"
