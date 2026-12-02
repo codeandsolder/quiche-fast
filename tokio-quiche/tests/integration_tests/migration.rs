@@ -73,13 +73,13 @@ fn connection_stats_use_active_path() -> QuicResult<()> {
 
 #[tokio::test]
 async fn test_passive_migration() -> tokio_quiche::QuicResult<()> {
-    run_migration_test(false, 12345).await?;
+    run_migration_test(false).await?;
     Ok(())
 }
 
 #[tokio::test]
 async fn test_active_migration() -> tokio_quiche::QuicResult<()> {
-    run_migration_test(true, 23456).await?;
+    run_migration_test(true).await?;
     Ok(())
 }
 
@@ -105,7 +105,7 @@ async fn test_active_migration() -> tokio_quiche::QuicResult<()> {
 /// This requires using "plain" quiche as a client to properly control when and
 /// where packets are sent to, which is not possible using h3i.
 pub(super) async fn run_migration_test(
-    active: bool, base_port: u16,
+    active: bool,
 ) -> tokio_quiche::QuicResult<(Vec<quiche::PathEvent>, SocketAddr, SocketAddr)> {
     let mut quic_settings = QuicSettings::default();
     quic_settings.active_connection_id_limit = 2;
@@ -136,8 +136,8 @@ pub(super) async fn run_migration_test(
 
     let client_scid = SimpleConnectionIdGenerator.new_connection_id()?;
 
-    let client_addr = SocketAddr::new("127.0.0.1".parse()?, base_port);
-    let socket = tokio::net::UdpSocket::bind(client_addr).await?;
+    let socket = tokio::net::UdpSocket::bind(("127.0.0.1", 0)).await?;
+    let client_addr = socket.local_addr()?;
 
     let mut conn = quiche::connect(
         Some("test.com"),
@@ -180,8 +180,9 @@ pub(super) async fn run_migration_test(
     assert_eq!(process_h3_events(&mut h3_conn, &mut conn)?, (true, true));
 
     // Client migrates to new address.
-    let migrated_addr = SocketAddr::new(client_addr.ip(), base_port + 1);
-    let migrated_socket = tokio::net::UdpSocket::bind(migrated_addr).await?;
+    let migrated_socket =
+        tokio::net::UdpSocket::bind((client_addr.ip(), 0)).await?;
+    let migrated_addr = migrated_socket.local_addr()?;
 
     let client_addr = if active {
         // We actively switch the connection to `migrated_addr` and report that
