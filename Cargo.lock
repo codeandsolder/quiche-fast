@@ -1073,6 +1073,7 @@ version = "0.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "050a5d07359ebfac7f0b74916d94cfa30575e45fdc7e9bfbb0f76d5d4203325a"
 dependencies = [
+ "bytes",
  "indexmap 2.14.2",
 ]
 
@@ -3328,11 +3329,12 @@ dependencies = [
 [[package]]
 name = "wirefilter-engine"
 version = "0.7.0"
-source = "git+https://github.com/cloudflare/wirefilter.git?rev=a101f7c0fc60012803ee23432b5514644d9fbe4f#a101f7c0fc60012803ee23432b5514644d9fbe4f"
+source = "git+https://github.com/cloudflare/wirefilter.git?rev=674eb1fa8210f9bd6a56c08470800226f2fd1a12#674eb1fa8210f9bd6a56c08470800226f2fd1a12"
 dependencies = [
  "ahash",
  "arcstr",
  "backtrace",
+ "bytes",
  "cfg-if",
  "cidr",
  "dyn-clone",
