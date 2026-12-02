@@ -185,7 +185,7 @@ dependencies = [
 [[package]]
 name = "btls"
 version = "0.5.6"
-source = "git+https://github.com/codeandsolder/btls-fast.git?rev=8b7e25d5fddcb7ae8a7b82fd8c4a995d6d57f79e#8b7e25d5fddcb7ae8a7b82fd8c4a995d6d57f79e"
+source = "git+https://github.com/codeandsolder/btls-fast.git?rev=f8e21550677b9e63ea0efa350e70eac28216b709#f8e21550677b9e63ea0efa350e70eac28216b709"
 dependencies = [
  "bitflags 2.13.2",
  "btls-sys",
@@ -197,7 +197,7 @@ dependencies = [
 [[package]]
 name = "btls-sys"
 version = "0.5.6"
-source = "git+https://github.com/codeandsolder/btls-fast.git?rev=8b7e25d5fddcb7ae8a7b82fd8c4a995d6d57f79e#8b7e25d5fddcb7ae8a7b82fd8c4a995d6d57f79e"
+source = "git+https://github.com/codeandsolder/btls-fast.git?rev=f8e21550677b9e63ea0efa350e70eac28216b709#f8e21550677b9e63ea0efa350e70eac28216b709"
 dependencies = [
  "bindgen",
  "cmake",
