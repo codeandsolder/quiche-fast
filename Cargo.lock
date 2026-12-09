@@ -3329,7 +3329,7 @@ dependencies = [
 [[package]]
 name = "wirefilter-engine"
 version = "0.7.0"
-source = "git+https://github.com/cloudflare/wirefilter.git?rev=674eb1fa8210f9bd6a56c08470800226f2fd1a12#674eb1fa8210f9bd6a56c08470800226f2fd1a12"
+source = "git+https://github.com/cloudflare/wirefilter.git?rev=2ab403453a554f938dfda5f3ddeaa6e766c2e18c#2ab403453a554f938dfda5f3ddeaa6e766c2e18c"
 dependencies = [
  "ahash",
  "arcstr",
