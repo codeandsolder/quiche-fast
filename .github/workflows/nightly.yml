@@ -115,6 +115,12 @@ jobs:
       - name: Run cargo fuzz for packet_recv_server
         run: cargo fuzz run packet_recv_server -- -runs=1
 
+      - name: Run cargo fuzz for packets_recv_server
+        run: cargo fuzz run packets_recv_server -- -runs=1
+
+      - name: Run cargo fuzz for packets_posths_server
+        run: cargo fuzz run packets_posths_server -- -runs=1
+
       - name: Run cargo fuzz for qpack_decode
         run: cargo fuzz run qpack_decode -- -runs=1
 

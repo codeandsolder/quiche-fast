@@ -14,7 +14,7 @@ opt-level = 3
 [dependencies]
 env_logger = "0.11.12"
 libfuzzer-sys = "0.4"
-quiche = { path = "../quiche", features = ["fuzzing"] }
+quiche = { path = "../quiche", features = ["fuzzing", "internal"] }
 
 # Prevent this from interfering with workspaces
 [workspace]
