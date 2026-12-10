@@ -179,10 +179,10 @@ impl<M: Metrics> ConnectionAcceptor<M> {
             }
         }
 
-        if let Some(keylog_file) = &self.config.keylog_file {
-            if let Ok(keylog_clone) = keylog_file.try_clone() {
-                conn.set_keylog(Box::new(keylog_clone));
-            }
+        if let Some(keylog_file) = &self.config.keylog_file &&
+            let Ok(keylog_clone) = keylog_file.try_clone()
+        {
+            conn.set_keylog(Box::new(keylog_clone));
         }
 
         Ok(Some(NewConnection {

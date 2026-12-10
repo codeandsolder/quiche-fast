@@ -46,7 +46,7 @@ mod httpbin_tests {
         let mut url = url::Url::parse(&endpoint).unwrap();
 
         if let Some(testpoint) = testpoint {
-            let path = format!("{}/{}", url.path(), &testpoint);
+            let path = format!("{}/{}", url.path(), testpoint);
             url.set_path(&path);
         }
 

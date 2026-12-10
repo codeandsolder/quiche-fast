@@ -567,18 +567,18 @@ impl Client {
                 },
             }
         }
-        if let Some(http) = &mut self.http {
-            if let Err(error) = http.handle_requests(
+        if let Some(http) = &mut self.http &&
+            let Err(error) = http.handle_requests(
                 &mut self.conn,
                 &mut self.requests,
                 &mut self.responses,
                 &args.root,
                 &args.index,
                 buffer,
-            ) {
-                debug!("{} HTTP processing: {error}", self.conn.trace_id());
-                let _ = self.conn.close(true, 0x102, b"HTTP processing failed");
-            }
+            )
+        {
+            debug!("{} HTTP processing: {error}", self.conn.trace_id());
+            let _ = self.conn.close(true, 0x102, b"HTTP processing failed");
         }
     }
 

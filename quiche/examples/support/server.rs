@@ -316,14 +316,12 @@ impl<P: Protocol> Server<P> {
             conn.on_timeout();
             if !conn.is_closed() &&
                 !conn.is_draining() &&
-                (conn.is_established() || conn.is_in_early_data())
-            {
-                if let Err(error) =
+                (conn.is_established() || conn.is_in_early_data()) &&
+                let Err(error) =
                     session.protocol.process(conn, &mut self.input, &self.root)
-                {
-                    log::warn!("{} application error: {error}", conn.trace_id());
-                    let _ = conn.close(false, 1, b"application error");
-                }
+            {
+                log::warn!("{} application error: {error}", conn.trace_id());
+                let _ = conn.close(false, 1, b"application error");
             }
         }
     }

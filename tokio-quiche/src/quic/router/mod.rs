@@ -194,11 +194,11 @@ where
         #[cfg(feature = "perf-quic-listener-metrics")]
         let start = std::time::Instant::now();
 
-        if let Some(dcid) = short_dcid(&incoming.buf) {
-            if let Some(ev_sender) = self.conns.get(&dcid) {
-                let _ = ev_sender.try_send(incoming);
-                return Ok(());
-            }
+        if let Some(dcid) = short_dcid(&incoming.buf) &&
+            let Some(ev_sender) = self.conns.get(&dcid)
+        {
+            let _ = ev_sender.try_send(incoming);
+            return Ok(());
         }
 
         let hdr =
@@ -280,14 +280,13 @@ where
             true,
         )?;
         self.metrics.accepted_initial_packet_count().inc();
-        if self.config.enable_expensive_packet_count_metrics {
-            if let Some(peer_ip) =
+        if self.config.enable_expensive_packet_count_metrics &&
+            let Some(peer_ip) =
                 quic_expensive_metrics_ip_reduce(conn.peer_addr().ip())
-            {
-                self.metrics
-                    .expensive_accepted_initial_packet_count(peer_ip)
-                    .inc();
-            }
+        {
+            self.metrics
+                .expensive_accepted_initial_packet_count(peer_ip)
+                .inc();
         }
         send_permit.send(Ok(conn));
         Ok(())
@@ -520,17 +519,16 @@ where
             .rejected_initial_packet_count(err_type.clone())
             .inc();
 
-        if self.config.enable_expensive_packet_count_metrics {
-            if let Some(peer_ip) =
+        if self.config.enable_expensive_packet_count_metrics &&
+            let Some(peer_ip) =
                 quic_expensive_metrics_ip_reduce(peer_addr.ip())
-            {
-                self.metrics
-                    .expensive_rejected_initial_packet_count(
-                        err_type.clone(),
-                        peer_ip,
-                    )
-                    .inc();
-            }
+        {
+            self.metrics
+                .expensive_rejected_initial_packet_count(
+                    err_type.clone(),
+                    peer_ip,
+                )
+                .inc();
         }
 
         if matches!(err_type, labels::QuicInvalidInitialPacketError::Unexpected) {

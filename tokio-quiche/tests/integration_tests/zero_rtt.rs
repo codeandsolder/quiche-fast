@@ -326,12 +326,10 @@ impl EarlyDataServer {
                     while let Some(event) = event_rx.recv().await {
                         if let ServerH3Event::Headers {
                             is_in_early_data, ..
-                        } = event
+                        } = event &&
+                            *is_in_early_data
                         {
-                            if *is_in_early_data {
-                                recv_early_data_request
-                                    .store(true, Ordering::SeqCst);
-                            }
+                            recv_early_data_request.store(true, Ordering::SeqCst);
                         }
                     }
                 }

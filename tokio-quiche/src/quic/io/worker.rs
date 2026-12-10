@@ -646,14 +646,14 @@ where
 
     #[cfg(feature = "perf-quic-listener-metrics")]
     fn measure_complete_handshake_time(&mut self) {
-        if let Some(init_rx_time) = self.init_rx_time.take() {
-            if let Ok(delta) = init_rx_time.elapsed() {
-                self.metrics
-                    .handshake_time_seconds(
-                        labels::QuicHandshakeStage::HandshakeResponse,
-                    )
-                    .observe(u64::try_from(delta.as_nanos()).unwrap_or(u64::MAX));
-            }
+        if let Some(init_rx_time) = self.init_rx_time.take() &&
+            let Ok(delta) = init_rx_time.elapsed()
+        {
+            self.metrics
+                .handshake_time_seconds(
+                    labels::QuicHandshakeStage::HandshakeResponse,
+                )
+                .observe(u64::try_from(delta.as_nanos()).unwrap_or(u64::MAX));
         }
     }
 
@@ -1014,13 +1014,13 @@ where
     }
 
     fn record_handshake_completion(&mut self, qconn: &QuicheConnection) {
-        if qconn.is_established() {
-            if let Some(duration) = self.handshake_info.complete() {
-                self.audit_log_stats
-                    .set_transport_handshake_duration(duration);
-                if let Some(cid) = self.cfg.pending_cid.take() {
-                    self.route_lease.retire(cid);
-                }
+        if qconn.is_established() &&
+            let Some(duration) = self.handshake_info.complete()
+        {
+            self.audit_log_stats
+                .set_transport_handshake_duration(duration);
+            if let Some(cid) = self.cfg.pending_cid.take() {
+                self.route_lease.retire(cid);
             }
         }
     }

@@ -220,14 +220,13 @@ impl ConnectionMap {
 
     pub(crate) fn retire(&mut self, owner: RouteOwner, cid: &ConnectionId<'_>) {
         let id = CidOwned::from(cid);
-        if let Some(routes) = self.owners.get_mut(&owner) {
-            if routes.ids.remove(&id) &&
-                self.routes
-                    .get(&id)
-                    .is_some_and(|route| route.owner == owner)
-            {
-                self.routes.remove(&id);
-            }
+        if let Some(routes) = self.owners.get_mut(&owner) &&
+            routes.ids.remove(&id) &&
+            self.routes
+                .get(&id)
+                .is_some_and(|route| route.owner == owner)
+        {
+            self.routes.remove(&id);
         }
     }
 

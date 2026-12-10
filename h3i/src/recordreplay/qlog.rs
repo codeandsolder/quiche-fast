@@ -351,15 +351,14 @@ fn record_expected_result(
         } => Some(expected_result),
         _ => None,
     };
-    if let (Some(expected), QlogEvent::Event { ex_data, .. }) = (expected, event)
+    if let (Some(expected), QlogEvent::Event { ex_data, .. }) = (expected, event) &&
+        !matches!(expected, ExpectedStreamSendResult::Ok)
     {
-        if !matches!(expected, ExpectedStreamSendResult::Ok) {
-            ex_data.insert(
-                "h3i_expected_result".into(),
-                serde_json::to_value(expected)
-                    .map_err(|error| ClientError::Other(error.to_string()))?,
-            );
-        }
+        ex_data.insert(
+            "h3i_expected_result".into(),
+            serde_json::to_value(expected)
+                .map_err(|error| ClientError::Other(error.to_string()))?,
+        );
     }
     Ok(())
 }
