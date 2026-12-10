@@ -259,11 +259,11 @@ fn record_priority(
     priority: Option<String>, time: f64, selected: &mut NaOption<String>,
     selected_time: &mut Option<f64>,
 ) {
-    if let Some(priority) = priority {
-        if selected_time.is_none_or(|old| time >= old) {
-            *selected = NaOption::new(Some(priority));
-            *selected_time = Some(time);
-        }
+    if let Some(priority) = priority &&
+        selected_time.is_none_or(|old| time >= old)
+    {
+        *selected = NaOption::new(Some(priority));
+        *selected_time = Some(time);
     }
 }
 

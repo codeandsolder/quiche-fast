@@ -135,11 +135,11 @@ fn occupancy_intervals(
                 events.push((pending_end, -1, 0));
             }
         }
-        if let Some(headers) = headers {
-            if end > headers {
-                events.push((headers, 0, 1));
-                events.push((end, 0, -1));
-            }
+        if let Some(headers) = headers &&
+            end > headers
+        {
+            events.push((headers, 0, 1));
+            events.push((end, 0, -1));
         }
     }
     events.sort_by(|left, right| left.0.total_cmp(&right.0));

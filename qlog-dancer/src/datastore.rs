@@ -701,15 +701,14 @@ impl Datastore {
         // QUIC packet-number space. Compare only consecutive
         // observations in the *same* space to avoid false gaps.
         if let Some(previous) =
-            self.received_netlog_packet_numbers.previous(packet_type)
+            self.received_netlog_packet_numbers.previous(packet_type) &&
+            previous.abs_diff(params.packet_number) > 1
         {
-            if previous.abs_diff(params.packet_number) > 1 {
-                self.discontinuous_packet_number_count = checked_counter_sum(
-                    self.discontinuous_packet_number_count,
-                    1,
-                    "discontinuous_packet_number_count",
-                )?;
-            }
+            self.discontinuous_packet_number_count = checked_counter_sum(
+                self.discontinuous_packet_number_count,
+                1,
+                "discontinuous_packet_number_count",
+            )?;
         }
 
         // Record the latest number only after validating overflow;
@@ -757,14 +756,13 @@ impl Datastore {
         // Resolve any ACK gaps logged before their packet metadata.
         if let Some(pending) = self
             .netlog_ack_sent_missing_packet
-            .remove(&PacketType::Unknown)
+            .remove(&PacketType::Unknown) &&
+            !pending.is_empty()
         {
-            if !pending.is_empty() {
-                self.netlog_ack_sent_missing_packet
-                    .entry(packet_type)
-                    .or_default()
-                    .extend(pending);
-            }
+            self.netlog_ack_sent_missing_packet
+                .entry(packet_type)
+                .or_default()
+                .extend(pending);
         }
     }
 
@@ -1622,8 +1620,8 @@ impl Datastore {
                 RequestActor::Client => &self.received_quic_streams,
                 RequestActor::Server => &self.sent_quic_streams,
             };
-            if let Some(history) = response_streams.streams().get(&stream_id) {
-                if let Some(terminal) = history
+            if let Some(history) = response_streams.streams().get(&stream_id) &&
+                let Some(terminal) = history
                     .points()
                     .iter()
                     .filter_map(|(time, observation)| {
@@ -1637,9 +1635,8 @@ impl Datastore {
                         .then_some(*time)
                     })
                     .min_by(f64::total_cmp)
-                {
-                    req.record_response_terminal(terminal);
-                }
+            {
+                req.record_response_terminal(terminal);
             }
             if let Some(&time) = self.h2_reset_times.get(&stream_id) {
                 req.record_response_terminal(time);
@@ -1877,17 +1874,15 @@ impl Datastore {
                     &mut self.stream_buffer_network_tracker,
             };
 
-            if let Some(stream_id) = dm.stream_id {
-                if let Some(raw) = &dm.raw {
-                    if let (Some(offset), Some(length)) = (dm.offset, raw.length)
-                    {
-                        tracker.update(
-                            stream_id,
-                            StreamAccess { offset, length },
-                            ev_time,
-                        )?;
-                    }
-                }
+            if let Some(stream_id) = dm.stream_id &&
+                let Some(raw) = &dm.raw &&
+                let (Some(offset), Some(length)) = (dm.offset, raw.length)
+            {
+                tracker.update(
+                    stream_id,
+                    StreamAccess { offset, length },
+                    ev_time,
+                )?;
             }
         }
         Ok(())

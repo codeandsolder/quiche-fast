@@ -348,13 +348,13 @@ impl StreamMaxTracker {
         let mut updates = BTreeMap::new();
         let mut total = self.running_sum;
         for (&id, history) in &self.streams {
-            if history.initial.is_none() {
-                if let Some(initial) = limit_for_stream(id) {
-                    let (maximum, sum) =
-                        checked_maximum(id, history.maximum, initial, total)?;
-                    updates.insert(id, (initial, maximum));
-                    total = sum;
-                }
+            if history.initial.is_none() &&
+                let Some(initial) = limit_for_stream(id)
+            {
+                let (maximum, sum) =
+                    checked_maximum(id, history.maximum, initial, total)?;
+                updates.insert(id, (initial, maximum));
+                total = sum;
             }
         }
         if updates.is_empty() {

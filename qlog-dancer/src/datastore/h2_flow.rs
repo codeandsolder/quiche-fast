@@ -154,10 +154,11 @@ impl H2SendWindows {
                     initial_stream_credit = credit;
                     if delta != 0 {
                         for (&stream, side) in &mut sides {
-                            if stream != 0 && !side.closed {
-                                if let Some(history) = &mut side.history {
-                                    history.changes.push((time, delta));
-                                }
+                            if stream != 0 &&
+                                !side.closed &&
+                                let Some(history) = &mut side.history
+                            {
+                                history.changes.push((time, delta));
                             }
                         }
                     }
