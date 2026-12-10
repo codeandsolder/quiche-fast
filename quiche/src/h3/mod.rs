@@ -282,15 +282,21 @@
 //! [`send_response()`]: struct.Connection.html#method.send_response
 //! [`send_body()`]: struct.Connection.html#method.send_body
 
-use std::collections::hash_map;
 use std::collections::HashSet;
 use std::collections::VecDeque;
+use std::collections::hash_map;
 
 #[cfg(feature = "sfv")]
 use std::convert::TryFrom;
 use std::fmt;
 use std::fmt::Write;
 
+#[cfg(feature = "qlog")]
+use qlog::events::EventData;
+#[cfg(feature = "qlog")]
+use qlog::events::EventImportance;
+#[cfg(feature = "qlog")]
+use qlog::events::EventType;
 #[cfg(feature = "qlog")]
 use qlog::events::http3::FrameCreated;
 #[cfg(feature = "qlog")]
@@ -305,15 +311,9 @@ use qlog::events::http3::Initiator;
 use qlog::events::http3::StreamType;
 #[cfg(feature = "qlog")]
 use qlog::events::http3::StreamTypeSet;
-#[cfg(feature = "qlog")]
-use qlog::events::EventData;
-#[cfg(feature = "qlog")]
-use qlog::events::EventImportance;
-#[cfg(feature = "qlog")]
-use qlog::events::EventType;
 
-use crate::buffers::BufFactory;
 use crate::BufSplit;
+use crate::buffers::BufFactory;
 
 /// List of ALPN tokens of supported HTTP/3 versions.
 ///
@@ -947,7 +947,7 @@ impl TryFrom<&[u8]> for Priority {
     /// range (0 through 7) are clamped to 7.
     ///
     /// If the `u` or `i` fields are contained with the wrong types,
-    /// Error::Done is returned.
+    /// `Error::Done` is returned.
     ///
     /// Omitted parameters will yield default values.
     ///
@@ -971,14 +971,14 @@ impl TryFrom<&[u8]> for Priority {
                 Some(v) => {
                     let v: i64 = v.into();
 
-                    if !(PRIORITY_URGENCY_LOWER_BOUND as i64..=
-                        PRIORITY_URGENCY_UPPER_BOUND as i64)
-                        .contains(&v)
-                    {
-                        PRIORITY_URGENCY_UPPER_BOUND
-                    } else {
-                        v as u8
-                    }
+                    u8::try_from(v)
+                        .ok()
+                        .filter(|v| {
+                            (PRIORITY_URGENCY_LOWER_BOUND..=
+                                PRIORITY_URGENCY_UPPER_BOUND)
+                                .contains(v)
+                        })
+                        .unwrap_or(PRIORITY_URGENCY_UPPER_BOUND)
                 },
 
                 None => return Err(Error::Done),
@@ -998,7 +998,7 @@ impl TryFrom<&[u8]> for Priority {
             _ => false,
         };
 
-        Ok(Priority::new(urgency, incremental))
+        Ok(Self::new(urgency, incremental))
     }
 }
 
@@ -1203,7 +1203,10 @@ impl Connection {
     ) -> Result<Self> {
         let is_client = !conn.is_server;
         if is_client && !(conn.is_established() || conn.is_in_early_data()) {
-            trace!("{} QUIC connection must be established or in early data before creating an HTTP/3 connection", conn.trace_id());
+            trace!(
+                "{} QUIC connection must be established or in early data before creating an HTTP/3 connection",
+                conn.trace_id()
+            );
             return Err(Error::Internal);
         }
 
@@ -2353,10 +2356,10 @@ impl Connection {
             return Err(Error::InvalidId);
         }
 
-        if let Some(sent_id) = self.local_goaway_id {
-            if id > sent_id {
-                return Err(Error::InvalidId);
-            }
+        if let Some(sent_id) = self.local_goaway_id &&
+            id > sent_id
+        {
+            return Err(Error::InvalidId);
         }
 
         if let Some(stream_id) = self.control_stream_id {
@@ -3060,12 +3063,11 @@ impl Connection {
     fn remove_finished_stream<F: BufFactory>(
         &mut self, conn: &super::Connection<F>, stream_id: u64,
     ) {
-        if let hash_map::Entry::Occupied(stream) = self.streams.entry(stream_id) {
-            if stream.get().local_finished() ||
-                conn.streams.is_collected(stream_id)
-            {
-                stream.remove();
-            }
+        if let hash_map::Entry::Occupied(stream) = self.streams.entry(stream_id) &&
+            (stream.get().local_finished() ||
+                conn.streams.is_collected(stream_id))
+        {
+            stream.remove();
         }
     }
 
@@ -3338,16 +3340,16 @@ impl Connection {
             return Err(Error::InvalidId);
         }
 
-        if let Some(received_id) = self.peer_goaway_id {
-            if id > received_id {
-                conn.close(
-                    true,
-                    Error::InvalidId.to_wire(),
-                    b"GOAWAY received with ID larger than previously received",
-                )?;
+        if let Some(received_id) = self.peer_goaway_id &&
+            id > received_id
+        {
+            conn.close(
+                true,
+                Error::InvalidId.to_wire(),
+                b"GOAWAY received with ID larger than previously received",
+            )?;
 
-                return Err(Error::InvalidId);
-            }
+            return Err(Error::InvalidId);
         }
 
         self.peer_goaway_id = Some(id);
@@ -3467,17 +3469,17 @@ fn data_payload_capacity(requested: usize, credit: usize) -> Option<usize> {
 #[doc(hidden)]
 #[cfg(any(test, feature = "internal"))]
 pub mod testing {
-    use super::frame;
-    use super::stream;
     use super::BufFactory;
     use super::Config;
     use super::Connection;
     use super::Event;
     use super::Header;
     use super::Result;
+    use super::frame;
+    use super::stream;
 
-    use crate::test_utils;
     use crate::DefaultBufFactory;
+    use crate::test_utils;
 
     /// Session is an HTTP/3 test helper structure. It holds a client, server
     /// and pipe that allows them to communicate.
@@ -5127,10 +5129,15 @@ mod tests {
             Priority::try_from(b"u=-1".as_slice())
         );
         assert_eq!(Err(Error::Done), Priority::try_from(b"u=0.2".as_slice()));
-        assert_eq!(
-            Ok(Priority::new(7, false)),
-            Priority::try_from(b"u=100".as_slice())
-        );
+        for value in [
+            b"u=-256".as_slice(),
+            b"u=8",
+            b"u=100",
+            b"u=256",
+            b"u=999999999999999",
+        ] {
+            assert_eq!(Ok(Priority::new(7, false)), Priority::try_from(value));
+        }
         assert_eq!(
             Err(Error::Done),
             Priority::try_from(b"u=3, i=true".as_slice())
@@ -6841,9 +6848,11 @@ mod tests {
                 if payload < requested && (payload as u64) < octets::MAX_VAR_INT {
                     let next = payload + 1;
                     let next_overhead = 1 + octets::varint_len(next as u64);
-                    assert!(credit
-                        .checked_sub(next_overhead)
-                        .is_none_or(|n| n < next));
+                    assert!(
+                        credit
+                            .checked_sub(next_overhead)
+                            .is_none_or(|n| n < next)
+                    );
                 }
             }
         }

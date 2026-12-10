@@ -56,10 +56,10 @@ use quiche::h3;
 use quiche::h3::WireErrorCode;
 use tokio::select;
 use tokio::sync::mpsc;
-use tokio::sync::mpsc::error::TryRecvError;
-use tokio::sync::mpsc::error::TrySendError;
 use tokio::sync::mpsc::UnboundedReceiver;
 use tokio::sync::mpsc::UnboundedSender;
+use tokio::sync::mpsc::error::TryRecvError;
+use tokio::sync::mpsc::error::TrySendError;
 use tokio_stream::StreamExt;
 use tokio_util::sync::PollSender;
 use tracing as log;
@@ -73,15 +73,15 @@ use self::streams::ReceivedDownstreamData;
 use self::streams::StreamCtx;
 use self::streams::StreamReady;
 use self::waiting_streams::WaitingStreams;
-use crate::http3::settings::Http3Settings;
+use crate::ApplicationOverQuic;
+use crate::QuicResult;
 use crate::http3::H3AuditStats;
+use crate::http3::settings::Http3Settings;
 use crate::metrics::Metrics;
 use crate::quic::HandshakeError;
 use crate::quic::HandshakeInfo;
 use crate::quic::QuicCommand;
 use crate::quic::QuicheConnection;
-use crate::ApplicationOverQuic;
-use crate::QuicResult;
 
 pub use self::client::ClientEventStream;
 pub use self::client::ClientH3Command;
@@ -860,14 +860,13 @@ impl<H: DriverHooks> H3Driver<H> {
                         .get_or_insert_with(Instant::now);
                 }
 
-                if res.is_ok() {
-                    if let Some(first) =
+                if res.is_ok() &&
+                    let Some(first) =
                         ctx.first_full_headers_flush_fail_time.take()
-                    {
-                        ctx.audit_stats.add_header_flush_duration(
-                            Instant::now().duration_since(first),
-                        );
-                    }
+                {
+                    ctx.audit_stats.add_header_flush_duration(
+                        Instant::now().duration_since(first),
+                    );
                 }
 
                 return res;
@@ -1138,45 +1137,43 @@ impl<H: DriverHooks> H3Driver<H> {
             return Err(H3ConnectionError::H3(h3::Error::Internal));
         }
 
-        let mut read_closed = false;
-        if let Some(code) = read {
-            if ctx.read_state != ReadState::Closed {
-                if ctx.read_state == ReadState::Open {
-                    match qconn.stream_shutdown(
-                        stream_id,
-                        quiche::Shutdown::Read,
-                        code,
-                    ) {
-                        Ok(()) => ctx.handle_sent_stop_sending(code),
-                        Err(quiche::Error::Done) => ctx.close_read(),
-                        Err(err) => return Err(err.into()),
-                    }
-                } else {
-                    // FIN already arrived: discard the undelivered app frame.
-                    ctx.close_read();
-                }
-                self.waiting_streams.cancel_upstream(stream_id);
-                if let Some(flow) = self.flow_map.get_mut(&stream_id) {
-                    flow.close_read();
-                }
-                read_closed = true;
-            }
-        }
-        if let Some(code) = write {
-            if !ctx.fin_or_reset_sent {
+        let read_closed = if let Some(code) = read &&
+            ctx.read_state != ReadState::Closed
+        {
+            if ctx.read_state == ReadState::Open {
                 match qconn.stream_shutdown(
                     stream_id,
-                    quiche::Shutdown::Write,
+                    quiche::Shutdown::Read,
                     code,
                 ) {
-                    Ok(()) => ctx.handle_sent_reset(code),
-                    Err(quiche::Error::Done) => ctx.close_write(),
+                    Ok(()) => ctx.handle_sent_stop_sending(code),
+                    Err(quiche::Error::Done) => ctx.close_read(),
                     Err(err) => return Err(err.into()),
                 }
-                self.waiting_streams.cancel_downstream(stream_id);
-                if self.flow_map.contains_key(&stream_id) {
-                    datagram::purge_stream_datagrams(qconn, stream_id);
-                }
+            } else {
+                // FIN already arrived: discard the undelivered app frame.
+                ctx.close_read();
+            }
+            self.waiting_streams.cancel_upstream(stream_id);
+            if let Some(flow) = self.flow_map.get_mut(&stream_id) {
+                flow.close_read();
+            }
+            true
+        } else {
+            false
+        };
+        if let Some(code) = write &&
+            !ctx.fin_or_reset_sent
+        {
+            match qconn.stream_shutdown(stream_id, quiche::Shutdown::Write, code)
+            {
+                Ok(()) => ctx.handle_sent_reset(code),
+                Err(quiche::Error::Done) => ctx.close_write(),
+                Err(err) => return Err(err.into()),
+            }
+            self.waiting_streams.cancel_downstream(stream_id);
+            if self.flow_map.contains_key(&stream_id) {
+                datagram::purge_stream_datagrams(qconn, stream_id);
             }
         }
         let done = ctx.both_directions_done();

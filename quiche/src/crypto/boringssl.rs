@@ -1,17 +1,17 @@
+use super::Algorithm;
+use super::CounterInitialization;
+use super::EVP_AEAD;
+use super::EVP_MD;
+use super::Error;
+use super::HP_MASK_LEN;
+use super::HeaderProtectionMask;
+use super::MAX_KEY_LEN;
+use super::NONCE_LEN;
+use super::Result;
+use super::TAG_LEN;
 use super::derive_pkt_iv;
 use super::derive_pkt_key;
 use super::make_nonce;
-use super::Algorithm;
-use super::CounterInitialization;
-use super::Error;
-use super::HeaderProtectionMask;
-use super::Result;
-use super::EVP_AEAD;
-use super::EVP_MD;
-use super::HP_MASK_LEN;
-use super::MAX_KEY_LEN;
-use super::NONCE_LEN;
-use super::TAG_LEN;
 
 use std::ptr::NonNull;
 
@@ -368,7 +368,7 @@ pub fn hkdf_expand(
     Ok(())
 }
 
-extern "C" {
+unsafe extern "C" {
     fn EVP_aead_aes_128_gcm_tls13() -> *const EVP_AEAD;
 
     fn EVP_aead_aes_256_gcm_tls13() -> *const EVP_AEAD;

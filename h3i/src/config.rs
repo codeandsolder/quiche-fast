@@ -262,8 +262,8 @@ mod tests {
     }
 
     #[test]
-    fn invalid_authorities_and_capacity_factors_return_errors(
-    ) -> std::io::Result<()> {
+    fn invalid_authorities_and_capacity_factors_return_errors()
+    -> std::io::Result<()> {
         for authority in [
             "",
             "https://example.org",

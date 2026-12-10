@@ -36,8 +36,8 @@ use datastore::NetlogSession;
 use log::debug;
 use log::error;
 
-use qlog::reader::QlogSeqReader;
 use qlog::Qlog;
+use qlog::reader::QlogSeqReader;
 
 use serde::ser::Serialize;
 
@@ -455,8 +455,8 @@ pub mod wirefilter;
 
 #[cfg(test)]
 mod input_tests {
-    use super::stringify_last;
     use super::SerializationFormat;
+    use super::stringify_last;
     use std::io::Cursor;
 
     #[test]
@@ -615,8 +615,8 @@ mod input_tests {
     }
 
     #[test]
-    fn malformed_netlog_event_records_do_not_abort_later_sessions(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn malformed_netlog_event_records_do_not_abort_later_sessions()
+    -> Result<(), Box<dyn std::error::Error>> {
         use std::collections::HashSet;
 
         let document = netlog_constants_document().to_string();
@@ -708,10 +708,10 @@ mod input_tests {
             .ok(),
             Some(("custom".to_owned(), "event:type".to_owned())),
         );
-        assert!(super::category_and_type_from_event(
-            &serde_json::json!({"x": 1})
-        )
-        .is_err());
+        assert!(
+            super::category_and_type_from_event(&serde_json::json!({"x": 1}))
+                .is_err()
+        );
     }
 
     #[test]

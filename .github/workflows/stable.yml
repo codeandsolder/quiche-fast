@@ -93,6 +93,14 @@ jobs:
               jq -e --arg source "$btls_source" '[.packages[] | select(.name == "btls") | .source] == [$source]'
           done
 
+      # These crates are excluded from the workspace. Metadata alone does not
+      # validate their source or integration-test dependencies. Keep both
+      # checks in the required PR job without running network integration tests.
+      - name: Validate standalone crate targets
+        run: |
+          cargo clippy --locked --all-targets --no-deps --manifest-path=tools/http3_test/Cargo.toml -- -D warnings
+          cargo check --locked --all-targets --manifest-path=fuzz/Cargo.toml
+
       - name: Run cargo test
         run: cargo test --verbose --all-targets ${{ env.DEFAULT_OPTIONS }}
 

@@ -136,8 +136,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn retained_datagram_survives_interrupted_and_blocked_writes(
-    ) -> io::Result<()> {
+    fn retained_datagram_survives_interrupted_and_blocked_writes()
+    -> io::Result<()> {
         let mut output = DatagramOutput::default();
         let peer = SocketAddr::from(([127, 0, 0, 1], 4433));
         let packet = b"retained packet";

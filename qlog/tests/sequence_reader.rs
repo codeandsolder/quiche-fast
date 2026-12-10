@@ -64,8 +64,8 @@ fn feed(
 }
 
 #[test]
-fn arbitrary_boundaries_and_final_record_without_newline(
-) -> Result<(), Box<dyn std::error::Error>> {
+fn arbitrary_boundaries_and_final_record_without_newline()
+-> Result<(), Box<dyn std::error::Error>> {
     let input = format!(
         " \n\u{1e}\u{1e}{HEADER}\n\u{1e}{NATIVE}\n\u{1e} \n\u{1e}{CUSTOM}"
     );
@@ -110,8 +110,8 @@ fn arbitrary_boundaries_and_final_record_without_newline(
 }
 
 #[test]
-fn malformed_record_is_reported_at_its_boundary_and_reader_is_fused(
-) -> io::Result<()> {
+fn malformed_record_is_reported_at_its_boundary_and_reader_is_fused()
+-> io::Result<()> {
     let input =
         format!("\u{1e}{HEADER}\n\u{1e}{CUSTOM}\n\u{1e}{{bad}}\u{1e}{CUSTOM}");
     let mut reader = QlogSeqReader::new(Box::new(BufReader::new(Cursor::new(

@@ -276,8 +276,8 @@ mod tests {
     use std::time::Instant;
 
     #[test]
-    fn pending_datagram_survives_pacing_and_backpressure(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn pending_datagram_survives_pacing_and_backpressure()
+    -> Result<(), Box<dyn std::error::Error>> {
         let now = Instant::now();
         let at = now + Duration::from_millis(10);
         let to = "127.0.0.1:4433".parse()?;
@@ -323,8 +323,8 @@ mod tests {
     }
 
     #[test]
-    fn short_udp_write_does_not_consume_packet(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn short_udp_write_does_not_consume_packet()
+    -> Result<(), Box<dyn std::error::Error>> {
         let now = Instant::now();
         let addr = "127.0.0.1:4433".parse()?;
         let mut pending = PendingDatagram {

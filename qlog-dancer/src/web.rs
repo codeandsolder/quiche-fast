@@ -25,6 +25,12 @@
 // SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 use crate::config::PlotTheme;
+use crate::plots::AreaMargin;
+use crate::plots::ChartMargin;
+use crate::plots::ChartOutputType;
+use crate::plots::ChartSize;
+use crate::plots::ClampParams;
+use crate::plots::PlotParameters;
 use crate::plots::congestion_control::plot_cc_plot;
 use crate::plots::conn_flow_control::plot_conn_flow_control_canvas;
 use crate::plots::conn_overview::plot_main_plot;
@@ -32,21 +38,15 @@ use crate::plots::packet_sent::plot_packet_sent_ack_status_count_plot;
 use crate::plots::packet_sent::plot_packet_sent_delta_plot_canvas;
 use crate::plots::packet_sent::plot_packet_sent_pacing_rate_plot_canvas;
 use crate::plots::packet_sent::plot_packet_timeline_canvas;
-use crate::plots::pending::plot_pending;
 use crate::plots::pending::PendingPlotParams;
+use crate::plots::pending::plot_pending;
 use crate::plots::rtt::plot_rtt_plot;
-use crate::plots::stream_multiplex::plot_stream_multiplexing;
 use crate::plots::stream_multiplex::MultiplexPlotsParams;
-use crate::plots::stream_sparks::plot_sparks;
+use crate::plots::stream_multiplex::plot_stream_multiplexing;
 use crate::plots::stream_sparks::SparkOutputs;
 use crate::plots::stream_sparks::SparkPair;
 use crate::plots::stream_sparks::SparkPlotsParams;
-use crate::plots::AreaMargin;
-use crate::plots::ChartMargin;
-use crate::plots::ChartOutputType;
-use crate::plots::ChartSize;
-use crate::plots::ClampParams;
-use crate::plots::PlotParameters;
+use crate::plots::stream_sparks::plot_sparks;
 use crate::reports::events::sqlog_event_list;
 use crate::reports::html::event_list_html_from_table;
 
@@ -57,8 +57,8 @@ use plotters::chart::ChartContext;
 use plotters::prelude::Cartesian2d;
 use plotters::prelude::Ranged;
 use plotters_canvas::CanvasBackend;
-use wasm_bindgen::prelude::wasm_bindgen;
 use wasm_bindgen::JsValue;
+use wasm_bindgen::prelude::wasm_bindgen;
 
 use crate::seriesstore::SeriesStore;
 use crate::sqlog_stream::SqlogStream;

@@ -26,12 +26,12 @@
 
 use std::time::Duration;
 
-use inquire::error::InquireResult;
-use inquire::validator::ErrorMessage;
-use inquire::validator::Validation;
 use inquire::InquireError;
 use inquire::Select;
 use inquire::Text;
+use inquire::error::InquireResult;
+use inquire::validator::ErrorMessage;
+use inquire::validator::Validation;
 
 use crate::actions::h3::Action;
 use crate::actions::h3::StreamEvent;
@@ -109,8 +109,8 @@ mod tests {
     use std::time::Duration;
 
     #[test]
-    fn wait_limit_is_connection_specific_and_zero_is_unlimited(
-    ) -> Result<(), inquire::InquireError> {
+    fn wait_limit_is_connection_specific_and_zero_is_unlimited()
+    -> Result<(), inquire::InquireError> {
         assert_eq!(parse_wait_period("100", 0)?, Duration::from_millis(100));
         assert_eq!(parse_wait_period("99", 100)?, Duration::from_millis(99));
         assert!(parse_wait_period("100", 100).is_err());

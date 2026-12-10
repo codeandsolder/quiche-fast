@@ -27,14 +27,14 @@
 use std::time::Instant;
 
 use self::recovery::Acked;
-use super::bandwidth::Bandwidth;
 use super::RecoveryConfig;
 use super::Sent;
-use crate::recovery::rtt;
-use crate::recovery::rtt::RttStats;
-use crate::recovery::CongestionControlAlgorithm;
+use super::bandwidth::Bandwidth;
 use crate::StartupExit;
 use crate::StartupExitReason;
+use crate::recovery::CongestionControlAlgorithm;
+use crate::recovery::rtt;
+use crate::recovery::rtt::RttStats;
 
 pub struct SsThresh {
     // Current slow start threshold.  Defaults to usize::MAX which

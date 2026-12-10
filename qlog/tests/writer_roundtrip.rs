@@ -44,18 +44,18 @@ use std::time::Instant;
 
 type TestResult<T = ()> = std::result::Result<T, Box<dyn std::error::Error>>;
 
-use qlog::events::quic;
 use qlog::events::EventData;
 use qlog::events::EventImportance;
 use qlog::events::RawInfo;
+use qlog::events::quic;
 use qlog::reader::Event;
 use qlog::reader::QlogSeqReader;
 use qlog::streamer::EventTimePrecision;
 use qlog::streamer::QlogStreamer;
 use qlog::testing;
+use qlog::writer::QlogCompression;
 use qlog::writer::make_qlog_writer_from_path;
 use qlog::writer::qlog_file_name;
-use qlog::writer::QlogCompression;
 
 /// Minimal qlog event used by every round-trip test: a single
 /// `quic:packet_sent`. The specific contents do not matter for this
@@ -358,9 +358,11 @@ fn assert_concatenated_members(
     // The final member must be checked even after a valid event was produced.
     compressed.extend(b"not a compression member");
     std::fs::write(&path, &compressed)?;
-    assert!(QlogSeqReader::with_file(&path)
-        .and_then(Iterator::collect::<io::Result<Vec<_>>>)
-        .is_err());
+    assert!(
+        QlogSeqReader::with_file(&path)
+            .and_then(Iterator::collect::<io::Result<Vec<_>>>)
+            .is_err()
+    );
     Ok(())
 }
 
@@ -394,8 +396,10 @@ fn truncated_zstd_reports_error() -> TestResult {
     let mut bytes = std::fs::read(&path)?;
     assert!(bytes.pop().is_some());
     std::fs::write(&path, &bytes)?;
-    assert!(QlogSeqReader::with_file(&path)
-        .and_then(Iterator::collect::<io::Result<Vec<_>>>)
-        .is_err());
+    assert!(
+        QlogSeqReader::with_file(&path)
+            .and_then(Iterator::collect::<io::Result<Vec<_>>>)
+            .is_err()
+    );
     Ok(())
 }

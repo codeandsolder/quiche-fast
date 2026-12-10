@@ -24,12 +24,12 @@
 // NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 // SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-use std::collections::hash_map::Entry;
 use std::collections::HashMap;
+use std::collections::hash_map::Entry;
 use std::pin::Pin;
-use std::task::ready;
 use std::task::Context;
 use std::task::Poll;
+use std::task::ready;
 
 use futures::future::AbortHandle;
 use futures::future::Abortable;
@@ -38,11 +38,11 @@ use quiche::h3;
 use tokio_stream::Stream;
 use tracing as log;
 
+use super::H3ConnectionError;
+use super::H3ConnectionResult;
 use super::streams::StreamReady;
 use super::streams::WaitForStream;
 use super::streams::WaitKey;
-use super::H3ConnectionError;
-use super::H3ConnectionResult;
 
 fn report_duplicate_wait(key: WaitKey) {
     use std::sync::Mutex;
@@ -262,8 +262,8 @@ mod tests {
     }
 
     #[test]
-    fn duplicate_registration_preserves_original_cancellation_handle(
-    ) -> crate::QuicResult<()> {
+    fn duplicate_registration_preserves_original_cancellation_handle()
+    -> crate::QuicResult<()> {
         let mut waiting = WaitingStreams::new();
         let (tx, wait) = downstream_wait(4);
         let (tx2, duplicate) = downstream_wait(4);

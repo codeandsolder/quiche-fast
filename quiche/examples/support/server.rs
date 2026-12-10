@@ -316,14 +316,12 @@ impl<P: Protocol> Server<P> {
             conn.on_timeout();
             if !conn.is_closed() &&
                 !conn.is_draining() &&
-                (conn.is_established() || conn.is_in_early_data())
-            {
-                if let Err(error) =
+                (conn.is_established() || conn.is_in_early_data()) &&
+                let Err(error) =
                     session.protocol.process(conn, &mut self.input, &self.root)
-                {
-                    log::warn!("{} application error: {error}", conn.trace_id());
-                    let _ = conn.close(false, 1, b"application error");
-                }
+            {
+                log::warn!("{} application error: {error}", conn.trace_id());
+                let _ = conn.close(false, 1, b"application error");
             }
         }
     }
@@ -381,13 +379,15 @@ mod tests {
             tokens.validate(peer, &token, &destination).as_deref(),
             Some(original.as_slice())
         );
-        assert!(tokens
-            .validate(
-                SocketAddr::from(([127, 0, 0, 2], 1234)),
-                &token,
-                &destination
-            )
-            .is_none());
+        assert!(
+            tokens
+                .validate(
+                    SocketAddr::from(([127, 0, 0, 2], 1234)),
+                    &token,
+                    &destination
+                )
+                .is_none()
+        );
         assert!(tokens.validate(peer, &token, &[0; 16]).is_none());
         for index in 0..token.len() {
             let mut corrupted = token.clone();

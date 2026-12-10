@@ -119,8 +119,8 @@ mod tests {
     /// timestamps. The duration metric must never move backwards. Earlier
     /// timestamps must not erase elapsed time already observed.
     #[test]
-    fn in_flight_duration_is_monotonic_under_out_of_order_timestamps(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn in_flight_duration_is_monotonic_under_out_of_order_timestamps()
+    -> Result<(), Box<dyn std::error::Error>> {
         let start = Instant::now();
         let mut in_flight = BytesInFlight::default();
         in_flight.add(3, start);
@@ -153,8 +153,8 @@ mod tests {
     }
 
     #[test]
-    fn in_flight_duration_handles_updates_before_interval_start(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn in_flight_duration_handles_updates_before_interval_start()
+    -> Result<(), Box<dyn std::error::Error>> {
         let start = Instant::now() + Duration::from_secs(5);
         let mut in_flight = BytesInFlight::default();
         in_flight.add(2, start);

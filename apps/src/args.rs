@@ -513,12 +513,12 @@ impl Args for ServerArgs {
 
 #[cfg(test)]
 mod tests {
-    use super::client_command;
-    use super::server_command;
     use super::Args;
     use super::ClientArgs;
     use super::CommonArgs;
     use super::ServerArgs;
+    use super::client_command;
+    use super::server_command;
     use clap::ArgMatches;
     use clap::Error;
 
@@ -527,8 +527,8 @@ mod tests {
     }
 
     #[test]
-    fn shared_options_and_datagram_workload(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn shared_options_and_datagram_workload()
+    -> Result<(), Box<dyn std::error::Error>> {
         let parsed = parse(client_command(), &[
             "quiche-client",
             "--http-version=HTTP/3",
@@ -582,8 +582,10 @@ mod tests {
                 flag,
                 "https://example.org/",
             ])?;
-            assert!(CommonArgs::from_args(&parsed)
-                .is_err_and(|error| error.to_string().contains(expected)));
+            assert!(
+                CommonArgs::from_args(&parsed)
+                    .is_err_and(|error| error.to_string().contains(expected))
+            );
         }
         Ok(())
     }
@@ -601,15 +603,19 @@ mod tests {
                 flag,
                 "https://example.org/",
             ])?;
-            assert!(ClientArgs::from_args(&parsed)
-                .is_err_and(|error| error.to_string().contains(expected)));
+            assert!(
+                ClientArgs::from_args(&parsed)
+                    .is_err_and(|error| error.to_string().contains(expected))
+            );
         }
         let parsed = parse(client_command(), &[
             "quiche-client",
             "mailto:local@example.org",
         ])?;
-        assert!(ClientArgs::from_args(&parsed)
-            .is_err_and(|error| error.to_string().contains("URL")));
+        assert!(
+            ClientArgs::from_args(&parsed)
+                .is_err_and(|error| error.to_string().contains("URL"))
+        );
         Ok(())
     }
 

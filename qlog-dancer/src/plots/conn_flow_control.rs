@@ -29,20 +29,20 @@ use crate::plots::fallible::canvas_area;
 use crate::plots::fallible::checked_time_range;
 use crate::plots::fallible::invalid_chart;
 use plotters::chart::ChartContext;
+use plotters::coord::Shift;
 use plotters::coord::types::RangedCoordf64;
 use plotters::coord::types::RangedCoordu64;
-use plotters::coord::Shift;
 use plotters::drawing::DrawingAreaErrorKind;
+use plotters::prelude::BLUE;
 use plotters::prelude::Cartesian2d;
 use plotters::prelude::ChartBuilder;
 use plotters::prelude::Circle;
 use plotters::prelude::Color;
 use plotters::prelude::DrawingBackend;
+use plotters::prelude::GREEN;
 use plotters::prelude::LineSeries;
 use plotters::prelude::PathElement;
 use plotters::prelude::SeriesLabelPosition;
-use plotters::prelude::BLUE;
-use plotters::prelude::GREEN;
 #[cfg(target_arch = "wasm32")]
 use plotters_canvas::CanvasBackend;
 use std::error::Error;
@@ -51,14 +51,14 @@ use std::ops::Range;
 
 use crate::datastore::ApplicationProto;
 use crate::datastore::Datastore;
-use crate::plots::chart_label_style;
-use crate::plots::chart_title_style;
-use crate::plots::colors::ORANGE;
-use crate::plots::draw_mesh;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::plots::ChartConfig;
 use crate::plots::ChartOutputType;
 use crate::plots::PlotParameters;
+use crate::plots::chart_label_style;
+use crate::plots::chart_title_style;
+use crate::plots::colors::ORANGE;
+use crate::plots::draw_mesh;
 use crate::seriesstore::SeriesStore;
 
 struct XYMinMax {
@@ -317,13 +317,13 @@ pub fn plot_conn_flow_control(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::plots::fallible::test_support::chart_params;
     use crate::plots::fallible::test_support::TempCharts;
+    use crate::plots::fallible::test_support::chart_params;
     use plotters::drawing::IntoDrawingArea;
 
     #[test]
-    fn flow_control_time_axis_uses_visible_protocol_series_not_packet_times(
-    ) -> Result<(), Box<dyn Error>> {
+    fn flow_control_time_axis_uses_visible_protocol_series_not_packet_times()
+    -> Result<(), Box<dyn Error>> {
         let params = chart_params();
         let mut series = SeriesStore {
             received_x_min: 0.0,
@@ -367,8 +367,8 @@ mod tests {
     }
 
     #[test]
-    fn flow_control_time_axis_handles_single_empty_and_invalid_series(
-    ) -> Result<(), Box<dyn Error>> {
+    fn flow_control_time_axis_handles_single_empty_and_invalid_series()
+    -> Result<(), Box<dyn Error>> {
         let params = chart_params();
         let mut ds = Datastore {
             application_proto: ApplicationProto::Http3,
@@ -431,8 +431,8 @@ mod tests {
     }
 
     #[test]
-    fn empty_flow_chart_renders_and_blocked_output_returns_error(
-    ) -> Result<(), Box<dyn Error>> {
+    fn empty_flow_chart_renders_and_blocked_output_returns_error()
+    -> Result<(), Box<dyn Error>> {
         let params = chart_params();
         let ss = SeriesStore::default();
         let ds = Datastore::default();

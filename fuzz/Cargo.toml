@@ -2,7 +2,7 @@
 name = "quiche-fuzz"
 version = "0.1.0"
 authors = ["Alessandro Ghedini <alessandro@ghedini.me>"]
-edition = "2018"
+edition = "2024"
 publish = false
 
 [package.metadata]
@@ -14,10 +14,11 @@ opt-level = 3
 [dependencies]
 env_logger = "0.11.12"
 libfuzzer-sys = "0.4"
-quiche = { path = "../quiche", features = ["fuzzing"] }
+quiche = { path = "../quiche", features = ["fuzzing", "internal"] }
 
 # Prevent this from interfering with workspaces
 [workspace]
+resolver = "3"
 members = ["."]
 
 [[bin]]

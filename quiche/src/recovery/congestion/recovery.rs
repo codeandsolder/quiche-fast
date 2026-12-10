@@ -35,15 +35,15 @@ use std::collections::VecDeque;
 use super::RecoveryConfig;
 use super::Sent;
 
+use crate::Result;
 use crate::packet::Epoch;
 use crate::ranges::RangeSet;
-use crate::recovery::validate_ack_ranges;
 use crate::recovery::Bandwidth;
 use crate::recovery::HandshakeStatus;
 use crate::recovery::OnLossDetectionTimeoutOutcome;
 use crate::recovery::RecoveryOps;
 use crate::recovery::StartupExit;
-use crate::Result;
+use crate::recovery::validate_ack_ranges;
 
 #[cfg(feature = "qlog")]
 use crate::recovery::QlogMetrics;
@@ -55,24 +55,24 @@ use crate::recovery::pending_lost_frames::PendingLostFrames;
 use qlog::events::EventData;
 
 use super::Congestion;
+use crate::recovery::EpochTiming;
+use crate::recovery::GRANULARITY;
+use crate::recovery::INITIAL_PACKET_THRESHOLD;
+use crate::recovery::INITIAL_TIME_THRESHOLD;
+use crate::recovery::LossDetectionTimer;
+use crate::recovery::MAX_OUTSTANDING_NON_ACK_ELICITING;
+use crate::recovery::MAX_PACKET_THRESHOLD;
+use crate::recovery::MAX_PTO_PROBES_COUNT;
+use crate::recovery::OnAckReceivedOutcome;
+use crate::recovery::PACKET_REORDER_TIME_THRESHOLD;
+use crate::recovery::PERSISTENT_CONGESTION_THRESHOLD;
+use crate::recovery::RecoveryDeadline;
+use crate::recovery::ReleaseDecision;
+use crate::recovery::ReleaseTime;
 use crate::recovery::bytes_in_flight::BytesInFlight;
 use crate::recovery::recovery_deadline;
 use crate::recovery::rtt::RttStats;
 use crate::recovery::spurious_packet_threshold;
-use crate::recovery::EpochTiming;
-use crate::recovery::LossDetectionTimer;
-use crate::recovery::OnAckReceivedOutcome;
-use crate::recovery::RecoveryDeadline;
-use crate::recovery::ReleaseDecision;
-use crate::recovery::ReleaseTime;
-use crate::recovery::GRANULARITY;
-use crate::recovery::INITIAL_PACKET_THRESHOLD;
-use crate::recovery::INITIAL_TIME_THRESHOLD;
-use crate::recovery::MAX_OUTSTANDING_NON_ACK_ELICITING;
-use crate::recovery::MAX_PACKET_THRESHOLD;
-use crate::recovery::MAX_PTO_PROBES_COUNT;
-use crate::recovery::PACKET_REORDER_TIME_THRESHOLD;
-use crate::recovery::PERSISTENT_CONGESTION_THRESHOLD;
 
 #[derive(Default)]
 struct RecoveryEpoch {
@@ -348,10 +348,10 @@ impl RecoveryEpoch {
         // be removed at this point, but their removal is delayed for a later
         // time, once the gaps have been filled.
         while let Some(pkt) = self.sent_packets.front() {
-            if let Some(lost_at) = pkt.lost_at {
-                if loss_thresh.is_none_or(|threshold| lost_at > threshold) {
-                    break;
-                }
+            if let Some(lost_at) = pkt.lost_at &&
+                loss_thresh.is_none_or(|threshold| lost_at > threshold)
+            {
+                break;
             }
 
             if pkt.acked_at.is_none() && pkt.lost_at.is_none() {
@@ -552,14 +552,12 @@ impl LegacyRecovery {
         // https://www.rfc-editor.org/rfc/rfc9002.html#section-7.6
         // Losing every packet sent over a long enough period means the network
         // is in persistent congestion and the window collapses.
-        if loss.lost_ack_eliciting >= 2 {
-            if let (Some(first), Some(last)) =
-                (loss.first_lost_ack_eliciting, loss.last_lost_ack_eliciting)
-            {
-                if self.in_persistent_congestion(first, last) {
-                    self.congestion.on_persistent_congestion();
-                }
-            }
+        if loss.lost_ack_eliciting >= 2 &&
+            let (Some(first), Some(last)) =
+                (loss.first_lost_ack_eliciting, loss.last_lost_ack_eliciting) &&
+            self.in_persistent_congestion(first, last)
+        {
+            self.congestion.on_persistent_congestion();
         }
 
         self.bytes_in_flight
@@ -719,18 +717,17 @@ impl RecoveryOps for LegacyRecovery {
             .max(largest_ack_received);
         self.epochs[epoch].largest_acked_packet = Some(largest_acked_pkt_num);
 
-        if let Some(largest_newly_acked) = self.newly_acked.last() {
-            if largest_newly_acked.pkt_num == largest_acked_pkt_num &&
-                has_ack_eliciting
-            {
-                let latest_rtt = now - largest_newly_acked.transmitted_at;
-                self.rtt_stats.update_rtt(
-                    latest_rtt,
-                    Duration::from_micros(ack_delay),
-                    now,
-                    handshake_status.completed,
-                );
-            }
+        if let Some(largest_newly_acked) = self.newly_acked.last() &&
+            largest_newly_acked.pkt_num == largest_acked_pkt_num &&
+            has_ack_eliciting
+        {
+            let latest_rtt = now - largest_newly_acked.transmitted_at;
+            self.rtt_stats.update_rtt(
+                latest_rtt,
+                Duration::from_micros(ack_delay),
+                now,
+                handshake_status.completed,
+            );
         }
 
         let (lost_packets, lost_bytes) =
@@ -1222,8 +1219,8 @@ mod tests {
     }
 
     #[test]
-    fn test_high_pto_count_no_panic(
-    ) -> std::result::Result<(), Box<dyn std::error::Error>> {
+    fn test_high_pto_count_no_panic()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
         let config = crate::Config::new(crate::PROTOCOL_VERSION)?;
         let recovery_config = config.recovery;
         let mut r = LegacyRecovery::new_with_config(&recovery_config);

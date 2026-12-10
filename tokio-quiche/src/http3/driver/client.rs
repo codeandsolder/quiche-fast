@@ -34,7 +34,6 @@ use tokio::sync::mpsc;
 use tokio::sync::oneshot;
 use tracing as log;
 
-use super::datagram;
 use super::DriverHooks;
 use super::H3Command;
 use super::H3ConnectionError;
@@ -47,8 +46,9 @@ use super::InboundHeaders;
 use super::IncomingH3Headers;
 use super::OutboundFrameSender;
 use super::RequestSender;
-use super::StreamCtx;
 use super::STREAM_CAPACITY;
+use super::StreamCtx;
+use super::datagram;
 use crate::http3::settings::Http3Settings;
 use crate::quic::HandshakeInfo;
 use crate::quic::QuicCommand;

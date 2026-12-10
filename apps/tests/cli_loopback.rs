@@ -205,17 +205,19 @@ fn assert_response(
         (":status", status.to_owned()),
         ("content-length", expected.len().to_string()),
     ] {
-        assert!(response
-            .headers
-            .iter()
-            .any(|header| header.name == name && header.value == value));
+        assert!(
+            response
+                .headers
+                .iter()
+                .any(|header| header.name == name && header.value == value)
+        );
     }
     Ok(())
 }
 
 #[test]
-fn fragmented_http09_request_and_streamed_response(
-) -> Result<(), Box<dyn std::error::Error>> {
+fn fragmented_http09_request_and_streamed_response()
+-> Result<(), Box<dyn std::error::Error>> {
     let mut server = Server::start(&[
         "--max-stream-data=64",
         "--max-stream-window=4096",
@@ -268,8 +270,8 @@ fn http3_streaming_default_and_fallback() -> Result<(), Box<dyn std::error::Erro
 }
 
 #[test]
-fn http3_empty_request_body_and_migration_with_fixed_source_port(
-) -> Result<(), Box<dyn std::error::Error>> {
+fn http3_empty_request_body_and_migration_with_fixed_source_port()
+-> Result<(), Box<dyn std::error::Error>> {
     let mut server =
         Server::start(&["--enable-active-migration", "--early-data"])?;
     let body = server.directory.path().join("empty");
@@ -293,8 +295,8 @@ fn http3_empty_request_body_and_migration_with_fixed_source_port(
 }
 
 #[test]
-fn http3_invalid_header_and_missing_output_directory_are_errors(
-) -> Result<(), Box<dyn std::error::Error>> {
+fn http3_invalid_header_and_missing_output_directory_are_errors()
+-> Result<(), Box<dyn std::error::Error>> {
     let mut server = Server::start(&[])?;
     let missing = server.directory.path().join("missing").join("subdirectory");
     let missing = missing.to_str().ok_or("invalid fixture path")?;
@@ -311,8 +313,8 @@ fn http3_invalid_header_and_missing_output_directory_are_errors(
 }
 
 #[test]
-fn http3_session_file_and_early_data_reuse(
-) -> Result<(), Box<dyn std::error::Error>> {
+fn http3_session_file_and_early_data_reuse()
+-> Result<(), Box<dyn std::error::Error>> {
     let mut server = Server::start(&["--early-data"])?;
     let session = server.directory.path().join("session");
     let session_name = session.to_str().ok_or("invalid fixture path")?;
@@ -334,8 +336,8 @@ fn http3_session_file_and_early_data_reuse(
 }
 
 #[test]
-fn concurrent_connections_deliver_complete_responses(
-) -> Result<(), Box<dyn std::error::Error>> {
+fn concurrent_connections_deliver_complete_responses()
+-> Result<(), Box<dyn std::error::Error>> {
     let mut server = Server::start(&["--disable-gso", "--disable-pacing"])?;
     let large = b"0123456789abcdef".repeat(32_768);
     fs::write(server.root().join("large"), &large)?;

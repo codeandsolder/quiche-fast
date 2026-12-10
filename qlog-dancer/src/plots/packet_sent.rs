@@ -32,27 +32,31 @@ use std::error::Error;
 use std::io;
 use std::ops::Range;
 
+use plotters::coord::Shift;
 use plotters::coord::types::RangedCoordf64;
 use plotters::coord::types::RangedCoordu64;
-use plotters::coord::Shift;
 use plotters::drawing::DrawingAreaErrorKind;
 use plotters::prelude::AsRelative;
+use plotters::prelude::BLACK;
+use plotters::prelude::BLUE;
 use plotters::prelude::Cartesian2d;
 use plotters::prelude::ChartBuilder;
 use plotters::prelude::ChartContext;
 use plotters::prelude::Color;
 use plotters::prelude::Cross;
 use plotters::prelude::DrawingBackend;
+use plotters::prelude::GREEN;
 use plotters::prelude::LineSeries;
 use plotters::prelude::PathElement;
 use plotters::prelude::RGBColor;
 use plotters::prelude::SeriesLabelPosition;
-use plotters::prelude::BLACK;
-use plotters::prelude::BLUE;
-use plotters::prelude::GREEN;
 #[cfg(target_arch = "wasm32")]
 use plotters_canvas::CanvasBackend;
 
+use crate::plots::ChartConfig;
+use crate::plots::ChartOutputType;
+use crate::plots::ClampParams;
+use crate::plots::PlotParameters;
 use crate::plots::chart_label_style;
 use crate::plots::chart_subtitle_style;
 use crate::plots::chart_title_style;
@@ -62,14 +66,10 @@ use crate::plots::colors::SOFT_PINK;
 use crate::plots::colors::TAUPE;
 use crate::plots::colors::TEAL;
 use crate::plots::draw_line;
-use crate::plots::ChartConfig;
-use crate::plots::ChartOutputType;
-use crate::plots::ClampParams;
-use crate::plots::PlotParameters;
 
+use crate::QlogPointu64;
 use crate::datastore::Datastore;
 use crate::seriesstore::SeriesStore;
-use crate::QlogPointu64;
 
 struct XYMinMax {
     pub x: Range<f64>,
@@ -527,11 +527,11 @@ pub fn plot_packet_sent_pacing_rate_plot_canvas<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::plots::fallible::test_support::TempCharts;
     use crate::plots::AreaMargin;
     use crate::plots::ChartMargin;
     use crate::plots::ChartSize;
     use crate::plots::PlotColors;
+    use crate::plots::fallible::test_support::TempCharts;
     use plotters::drawing::IntoDrawingArea;
     use plotters::prelude::BitMapBackend;
 
@@ -561,8 +561,8 @@ mod tests {
     }
 
     #[test]
-    fn cumulative_packet_count_axis_uses_counts_not_packet_numbers(
-    ) -> Result<(), Box<dyn Error>> {
+    fn cumulative_packet_count_axis_uses_counts_not_packet_numbers()
+    -> Result<(), Box<dyn Error>> {
         let mut series = SeriesStore {
             sent_x_min: 0.0,
             sent_x_max: 5.0,
@@ -599,8 +599,8 @@ mod tests {
     }
 
     #[test]
-    fn received_timeline_uses_received_not_sent_time_range(
-    ) -> Result<(), Box<dyn Error>> {
+    fn received_timeline_uses_received_not_sent_time_range()
+    -> Result<(), Box<dyn Error>> {
         let mut pixels = vec![0_u8; 720 * 540 * 3];
         let root = BitMapBackend::with_buffer(&mut pixels, (720, 540))
             .into_drawing_area();
@@ -623,8 +623,8 @@ mod tests {
     }
 
     #[test]
-    fn empty_packet_charts_render_and_output_failures_are_errors(
-    ) -> Result<(), Box<dyn Error>> {
+    fn empty_packet_charts_render_and_output_failures_are_errors()
+    -> Result<(), Box<dyn Error>> {
         let out = TempCharts::new()?;
         let series = SeriesStore::default();
         let ds = Datastore::default();

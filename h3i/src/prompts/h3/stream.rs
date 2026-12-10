@@ -24,25 +24,25 @@
 // NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 // SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+use inquire::Text;
 use inquire::error::InquireResult;
 use inquire::validator::Validation;
-use inquire::Text;
 
+use crate::StreamIdAllocator;
 use crate::actions::h3::Action;
 use crate::actions::h3::ExpectedStreamSendResult;
 use crate::prompts::h3;
 use crate::prompts::h3::errors::prompt_transport_or_app_error;
 use crate::prompts::h3::prompt_yes_no;
-use crate::StreamIdAllocator;
 
-use super::parse_named_varint;
-use super::parse_varint;
-use super::suggest_named_varint;
-use super::validate_named_varint;
 use super::AUTO_PICK;
 use super::EMPTY_PICKS;
 use super::ESC_TO_RET;
 use super::STREAM_ID_PROMPT;
+use super::parse_named_varint;
+use super::parse_varint;
+use super::suggest_named_varint;
+use super::validate_named_varint;
 
 const STREAM_TYPES: &[(&str, u64)] = &[
     ("Control Stream", crate::HTTP3_CONTROL_STREAM_TYPE_ID),

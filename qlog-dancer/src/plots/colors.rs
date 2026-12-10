@@ -24,8 +24,8 @@
 // NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 // SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-use plotters::style::RGBColor;
 use plotters::style::BLACK;
+use plotters::style::RGBColor;
 use plotters::style::WHITE;
 
 pub const FOREST_GREEN: RGBColor = RGBColor(15, 122, 27);
@@ -248,8 +248,8 @@ mod tests {
     }
 
     #[test]
-    fn borrowed_custom_palette_rejects_invalid_starts_and_cycles(
-    ) -> Result<(), &'static str> {
+    fn borrowed_custom_palette_rejects_invalid_starts_and_cycles()
+    -> Result<(), &'static str> {
         let colors = [RGBColor(1, 2, 3), RGBColor(4, 5, 6)];
         assert!(ColorCycle::with_colors(&[], 0).is_none());
         assert!(ColorCycle::with_colors(&colors, colors.len()).is_none());

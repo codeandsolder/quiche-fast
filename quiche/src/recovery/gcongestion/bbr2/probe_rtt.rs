@@ -32,10 +32,10 @@ use std::time::Instant;
 
 use crate::recovery::gcongestion::bbr2::Params;
 
-use super::mode::Cycle;
-use super::network_model::BBRv2NetworkModel;
 use super::BBRv2CongestionEvent;
 use super::Limits;
+use super::mode::Cycle;
+use super::network_model::BBRv2NetworkModel;
 
 #[derive(Debug)]
 pub(super) struct ProbeRTT {

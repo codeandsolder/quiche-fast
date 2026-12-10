@@ -724,10 +724,10 @@ impl BandwidthSampler {
         );
         // If `extra_acked` is zero, this ACK starts a new aggregation epoch.
         // Save the previous epoch's last ACK point as an A0 candidate.
-        if extra_acked == 0 {
-            if let Some(compensation) = self.compensation.as_mut() {
-                compensation.start_epoch();
-            }
+        if extra_acked == 0 &&
+            let Some(compensation) = self.compensation.as_mut()
+        {
+            compensation.start_epoch();
         }
 
         usize::try_from(extra_acked).unwrap_or(usize::MAX)
@@ -1819,9 +1819,11 @@ mod max_ack_height_tracker_tests {
     fn recent_ack_points_record_and_select_without_reconstruction() {
         let mut recent = RecentAckPoints::default();
         let now = Instant::now();
-        assert!(recent
-            .less_recent_point(BbrAckCompensation::Legacy)
-            .is_none());
+        assert!(
+            recent
+                .less_recent_point(BbrAckCompensation::Legacy)
+                .is_none()
+        );
         let first = recent.update(now, 0);
         assert_eq!(first.total_bytes_acked, 0);
         let second = recent.update(now + Duration::from_millis(1), 1200);
@@ -1839,9 +1841,11 @@ mod max_ack_height_tracker_tests {
             Some(1200)
         );
         recent.clear();
-        assert!(recent
-            .less_recent_point(BbrAckCompensation::Corrected)
-            .is_none());
+        assert!(
+            recent
+                .less_recent_point(BbrAckCompensation::Corrected)
+                .is_none()
+        );
         assert!(
             AckAggregationCompensation::new(BbrAckCompensation::Corrected)
                 .select(0)

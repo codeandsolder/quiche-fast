@@ -27,10 +27,10 @@
 use std::io;
 use std::ops::Range;
 
-use mio::net::UdpSocket;
 use mio::Interest;
 use mio::Registry;
 use mio::Token;
+use mio::net::UdpSocket;
 
 /// Contiguous datagrams with a compatible route, deadline and GSO stride.
 /// Every segment except the last must have exactly that stride.
@@ -52,24 +52,23 @@ impl DatagramBatch {
             return;
         }
         let len = bytes.len();
-        if let Some(batch) = batches.last_mut() {
-            if batch.info.from == info.from &&
-                batch.info.to == info.to &&
-                batch.pacing == pacing &&
-                (!pacing ||
-                    batch.info.at == info.at ||
-                    batch.info.at.max(info.at) <= std::time::Instant::now()) &&
-                batch.bytes.end == bytes.start &&
-                batch.bytes.len().is_multiple_of(batch.segment_size) &&
-                batch.bytes.len() / batch.segment_size < 64 &&
-                len <= batch.segment_size
-            {
-                batch.bytes.end = bytes.end;
-                // Distinct deadlines may share a GSO operation only when both
-                // are already due. Retain the later deadline for submission.
-                batch.info.at = batch.info.at.max(info.at);
-                return;
-            }
+        if let Some(batch) = batches.last_mut() &&
+            batch.info.from == info.from &&
+            batch.info.to == info.to &&
+            batch.pacing == pacing &&
+            (!pacing ||
+                batch.info.at == info.at ||
+                batch.info.at.max(info.at) <= std::time::Instant::now()) &&
+            batch.bytes.end == bytes.start &&
+            batch.bytes.len().is_multiple_of(batch.segment_size) &&
+            batch.bytes.len() / batch.segment_size < 64 &&
+            len <= batch.segment_size
+        {
+            batch.bytes.end = bytes.end;
+            // Distinct deadlines may share a GSO operation only when both
+            // are already due. Retain the later deadline for submission.
+            batch.info.at = batch.info.at.max(info.at);
+            return;
         }
         batches.push(Self {
             bytes,
@@ -252,10 +251,10 @@ fn transmit(
     socket: &UdpSocket, buf: &[u8], info: &quiche::SendInfo,
     stride: Option<usize>, pacing: bool,
 ) -> io::Result<usize> {
-    use nix::sys::socket::sendmsg;
     use nix::sys::socket::ControlMessage;
     use nix::sys::socket::MsgFlags;
     use nix::sys::socket::SockaddrStorage;
+    use nix::sys::socket::sendmsg;
     use std::io::IoSlice;
     use std::os::unix::io::AsRawFd;
 
@@ -472,8 +471,8 @@ mod pacing_tests {
     }
 
     #[test]
-    fn gso_combines_distinct_due_deadlines_but_not_future_deadlines(
-    ) -> io::Result<()> {
+    fn gso_combines_distinct_due_deadlines_but_not_future_deadlines()
+    -> io::Result<()> {
         let (_, info) = addresses()?;
         let earlier = quiche::SendInfo {
             at: info
@@ -503,8 +502,8 @@ mod pacing_tests {
 
     #[cfg(target_os = "linux")]
     #[test]
-    fn gso_preserves_routes_and_pacing_deadlines_across_blocking(
-    ) -> io::Result<()> {
+    fn gso_preserves_routes_and_pacing_deadlines_across_blocking()
+    -> io::Result<()> {
         let (_, info) = addresses()?;
         let later = quiche::SendInfo {
             at: info

@@ -32,15 +32,15 @@ use std::ops::Add;
 use std::time::Duration;
 use std::time::Instant;
 
-use crate::recovery::gcongestion::bbr::BandwidthSampler;
-use crate::recovery::gcongestion::bbr2::Params;
 use crate::recovery::gcongestion::Bandwidth;
 use crate::recovery::gcongestion::Lost;
+use crate::recovery::gcongestion::bbr::BandwidthSampler;
+use crate::recovery::gcongestion::bbr2::Params;
 
-use super::rtt_jump_detector::RttJumpDetector;
 use super::Acked;
 use super::BBRv2CongestionEvent;
 use super::BwLoMode;
+use super::rtt_jump_detector::RttJumpDetector;
 
 #[cfg(test)]
 pub(super) const DEFAULT_MSS: usize = 1300;
@@ -339,14 +339,13 @@ impl BBRv2NetworkModel {
         // Do not update `max_bandwidth_filter` for a loss-only event or when no
         // acknowledged packet produced a valid sample. In either case,
         // `total_bytes_acked()` remains unchanged.
-        if let Some(sample_max) = sample.sample_max_bandwidth {
-            if prior_bytes_acked != self.total_bytes_acked() {
-                congestion_event.sample_max_bandwidth = Some(sample_max);
-                if !sample.sample_is_app_limited ||
-                    sample_max > self.max_bandwidth()
-                {
-                    self.max_bandwidth_filter.update(sample_max);
-                }
+        if let Some(sample_max) = sample.sample_max_bandwidth &&
+            prior_bytes_acked != self.total_bytes_acked()
+        {
+            congestion_event.sample_max_bandwidth = Some(sample_max);
+            if !sample.sample_is_app_limited || sample_max > self.max_bandwidth()
+            {
+                self.max_bandwidth_filter.update(sample_max);
             }
         }
 
@@ -814,8 +813,8 @@ impl BBRv2NetworkModel {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::recovery::gcongestion::bbr2::DEFAULT_PARAMS;
     use crate::recovery::gcongestion::BbrRttJumpDetector;
+    use crate::recovery::gcongestion::bbr2::DEFAULT_PARAMS;
 
     #[test]
     fn bandwidth_delay_product_preserves_width() {

@@ -33,9 +33,9 @@ use std::collections::HashSet;
 use std::time::Duration;
 
 use crate::quiche;
-use quiche::h3::frame::Frame;
-use quiche::h3::Header;
 use quiche::ConnectionError;
+use quiche::h3::Header;
+use quiche::h3::frame::Frame;
 use serde::Deserialize;
 use serde::Serialize;
 use serde_with::serde_as;

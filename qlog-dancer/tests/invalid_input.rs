@@ -33,8 +33,8 @@ impl Drop for TempLog {
 }
 
 #[test]
-fn malformed_logs_fail_cleanly_for_all_input_formats(
-) -> Result<(), Box<dyn std::error::Error>> {
+fn malformed_logs_fail_cleanly_for_all_input_formats()
+-> Result<(), Box<dyn std::error::Error>> {
     for extension in ["qlog", "sqlog", "json"] {
         let input = TempLog::new(extension, b"not a valid log")?;
         let output = Command::new(env!("CARGO_BIN_EXE_qlog-dancer"))
@@ -56,8 +56,8 @@ fn malformed_logs_fail_cleanly_for_all_input_formats(
 }
 
 #[test]
-fn malformed_wirefilter_reports_its_cause_instead_of_retrying_file_formats(
-) -> Result<(), Box<dyn std::error::Error>> {
+fn malformed_wirefilter_reports_its_cause_instead_of_retrying_file_formats()
+-> Result<(), Box<dyn std::error::Error>> {
     let header = r#"{"file_schema":"0.3","serialization_format":"JSON-SEQ","trace":{"event_schemas":[]}}"#;
     let bytes = format!("\u{1e}{header}\n\u{1e}");
     let input = TempLog::new("sqlog", bytes.as_bytes())?;
@@ -101,8 +101,8 @@ fn empty_qlog_traces_fail_cleanly() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 #[test]
-fn unsupported_qlog_vantage_is_reported_without_format_retry(
-) -> Result<(), Box<dyn std::error::Error>> {
+fn unsupported_qlog_vantage_is_reported_without_format_retry()
+-> Result<(), Box<dyn std::error::Error>> {
     let input = TempLog::new(
         "qlog",
         br#"{"file_schema":"0.3","serialization_format":"JSON","traces":[{"event_schemas":[],"events":[]}]}"#,
@@ -125,8 +125,8 @@ fn unsupported_qlog_vantage_is_reported_without_format_retry(
 }
 
 #[test]
-fn qlog_tracker_overflow_is_a_fatal_input_error_in_both_encodings(
-) -> Result<(), Box<dyn std::error::Error>> {
+fn qlog_tracker_overflow_is_a_fatal_input_error_in_both_encodings()
+-> Result<(), Box<dyn std::error::Error>> {
     let overflow_event = serde_json::json!({
         "time": 2.0,
         "name": "quic:stream_data_moved",

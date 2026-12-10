@@ -397,12 +397,6 @@ use std::time::Duration;
 use std::time::Instant;
 
 #[cfg(feature = "qlog")]
-use qlog::events::quic::DataMovedAdditionalInfo;
-#[cfg(feature = "qlog")]
-use qlog::events::quic::QuicEventType;
-#[cfg(feature = "qlog")]
-use qlog::events::quic::TransportInitiator;
-#[cfg(feature = "qlog")]
 use qlog::events::DataRecipient;
 #[cfg(feature = "qlog")]
 use qlog::events::Event;
@@ -414,6 +408,12 @@ use qlog::events::EventImportance;
 use qlog::events::EventType;
 #[cfg(feature = "qlog")]
 use qlog::events::RawInfo;
+#[cfg(feature = "qlog")]
+use qlog::events::quic::DataMovedAdditionalInfo;
+#[cfg(feature = "qlog")]
+use qlog::events::quic::QuicEventType;
+#[cfg(feature = "qlog")]
+use qlog::events::quic::TransportInitiator;
 
 use smallvec::SmallVec;
 
@@ -2661,11 +2661,11 @@ impl<F: BufFactory> Connection<F> {
         &mut self, writer: Box<dyn std::io::Write + Send + Sync>, title: String,
         description: String, qlog_level: QlogLevel,
     ) {
-        use qlog::events::quic::TransportInitiator;
-        use qlog::events::HTTP3_URI;
-        use qlog::events::QUIC_URI;
         use qlog::CommonFields;
         use qlog::ReferenceTime;
+        use qlog::events::HTTP3_URI;
+        use qlog::events::QUIC_URI;
+        use qlog::events::quic::TransportInitiator;
 
         let vp = if self.is_server {
             qlog::VantagePointType::Server
@@ -4669,10 +4669,10 @@ impl<F: BufFactory> Connection<F> {
 
             // When sending multiple PTO probes, don't coalesce them together,
             // so they are sent on separate UDP datagrams.
-            if let Ok(epoch) = ty.to_epoch() {
-                if self.paths.get_mut(send_pid)?.recovery.loss_probes(epoch) > 0 {
-                    break;
-                }
+            if let Ok(epoch) = ty.to_epoch() &&
+                self.paths.get_mut(send_pid)?.recovery.loss_probes(epoch) > 0
+            {
+                break;
             }
 
             // Don't coalesce packets that must go on different paths.
@@ -5375,21 +5375,21 @@ impl<F: BufFactory> Connection<F> {
                 (true, _) => None,
             };
 
-            if let Some(frame) = frame {
-                if push_frame_to_pkt(
+            if let Some(frame) = frame &&
+                push_frame_to_pkt(
                     b,
                     &mut assembly.frames,
                     frame,
                     &mut assembly.left,
-                )? {
-                    self.lifecycle = ConnectionLifecycle::Draining {
-                        deadline: now + (path.recovery.pto() * 3),
-                        origin: CloseOrigin::Local,
-                    };
-                    // CONNECTION_CLOSE does not elicit an ACK. Leave any
-                    // existing flight classification intact; padding, if
-                    // needed, is accounted for during frame completion.
-                }
+                )?
+            {
+                self.lifecycle = ConnectionLifecycle::Draining {
+                    deadline: now + (path.recovery.pto() * 3),
+                    origin: CloseOrigin::Local,
+                };
+                // CONNECTION_CLOSE does not elicit an ACK. Leave any
+                // existing flight classification intact; padding, if
+                // needed, is accounted for during frame completion.
             }
         }
 
@@ -5653,10 +5653,10 @@ impl<F: BufFactory> Connection<F> {
         assembly: &TxPacketAssembly,
     ) -> Result<()> {
         let path = self.paths.get_mut(send_pid)?;
-        if assembly.flight.is_pmtud_probe() {
-            if let Some(pmtud) = path.pmtud.as_mut() {
-                pmtud.set_in_flight(true);
-            }
+        if assembly.flight.is_pmtud_probe() &&
+            let Some(pmtud) = path.pmtud.as_mut()
+        {
+            pmtud.set_in_flight(true);
         }
         qlog_with_type!(QLOG_METRICS, self.qlog, q, {
             path.recovery.maybe_qlog(q, now);
@@ -5748,17 +5748,16 @@ impl<F: BufFactory> Connection<F> {
             // STREAM when a preferred datagram cannot be emitted.
             if *left >= 3 &&
                 (self.payload_preference == PayloadPreference::Datagram ||
-                    !self.streams.has_flushable())
+                    !self.streams.has_flushable()) &&
+                let Some(max_payload) = max_dgram_len
             {
-                if let Some(max_payload) = max_dgram_len {
-                    emission.datagram_emitted = self.emit_datagram_frames(
-                        b,
-                        frames,
-                        left,
-                        send_pid,
-                        max_payload,
-                    )?;
-                }
+                emission.datagram_emitted = self.emit_datagram_frames(
+                    b,
+                    frames,
+                    left,
+                    send_pid,
+                    max_payload,
+                )?;
             }
             if !emission.datagram_emitted {
                 emission.stream = self.emit_stream_frames(b, frames, left)?;
@@ -6122,11 +6121,10 @@ impl<F: BufFactory> Connection<F> {
         }
 
         // Prepare and commit connection credit only if the frame fits.
-        if let Some(max) = self.flow_control.prepare_update(now, rtt) {
-            if push_frame_to_pkt(b, frames, frame::Frame::MaxData { max }, left)?
-            {
-                self.flow_control.update_max_data(now);
-            }
+        if let Some(max) = self.flow_control.prepare_update(now, rtt) &&
+            push_frame_to_pkt(b, frames, frame::Frame::MaxData { max }, left)?
+        {
+            self.flow_control.update_max_data(now);
         }
 
         Ok(())
@@ -7342,16 +7340,14 @@ impl<F: BufFactory> Connection<F> {
             .ok()
             .map(|p| p.recovery.max_datagram_size());
 
-        if let Some(max_datagram_size) = max_datagram_size {
-            if self.is_established() {
-                let peer = usize::try_from(
-                    self.peer_parameters.effective().max_udp_payload_size,
-                )
-                .unwrap_or(usize::MAX);
-                return max_datagram_size
-                    .min(peer)
-                    .min(MAX_SEND_UDP_PAYLOAD_SIZE);
-            }
+        if let Some(max_datagram_size) = max_datagram_size &&
+            self.is_established()
+        {
+            let peer = usize::try_from(
+                self.peer_parameters.effective().max_udp_payload_size,
+            )
+            .unwrap_or(usize::MAX);
+            return max_datagram_size.min(peer).min(MAX_SEND_UDP_PAYLOAD_SIZE);
         }
 
         // Allow for 1200 bytes (minimum QUIC packet size) during the
@@ -7784,52 +7780,51 @@ impl<F: BufFactory> Connection<F> {
             ConnectionLifecycle::Active => (),
         }
 
-        if let Some(timer) = self.idle.deadline {
-            if timer <= now {
-                trace!("{} idle timeout expired", self.trace_id);
+        if let Some(timer) = self.idle.deadline &&
+            timer <= now
+        {
+            trace!("{} idle timeout expired", self.trace_id);
 
-                self.mark_closed(CloseCause::IdleTimeout);
-                return;
-            }
+            self.mark_closed(CloseCause::IdleTimeout);
+            return;
         }
 
         if let Some(timer) = self.crypto_ctx[packet::Epoch::Application]
             .key_update
             .as_ref()
-            .map(|key_update| key_update.timer)
+            .map(|key_update| key_update.timer) &&
+            timer <= now
         {
-            if timer <= now {
-                // Discard previous key once key update timer expired.
-                let _ = self.crypto_ctx[packet::Epoch::Application]
-                    .key_update
-                    .take();
-            }
+            // Discard previous key once key update timer expired.
+            let _ = self.crypto_ctx[packet::Epoch::Application]
+                .key_update
+                .take();
         }
 
         let handshake_status = self.handshake_status();
 
         for (_, p) in self.paths.iter_mut() {
-            if let Some(timer) = p.recovery.loss_detection_timer() {
-                if timer <= now {
-                    trace!("{} loss detection timeout expired", self.trace_id);
+            if let Some(timer) = p.recovery.loss_detection_timer() &&
+                timer <= now
+            {
+                trace!("{} loss detection timeout expired", self.trace_id);
 
-                    let OnLossDetectionTimeoutOutcome {
-                        lost_packets,
-                        lost_bytes,
-                    } = p.on_loss_detection_timeout(
-                        handshake_status,
-                        now,
-                        self.is_server,
-                        &self.trace_id,
-                    );
+                let OnLossDetectionTimeoutOutcome {
+                    lost_packets,
+                    lost_bytes,
+                } = p.on_loss_detection_timeout(
+                    handshake_status,
+                    now,
+                    self.is_server,
+                    &self.trace_id,
+                );
 
-                    self.counters.lost_count += lost_packets;
-                    self.counters.lost_bytes += lost_bytes as u64;
+                self.counters.lost_count += lost_packets;
+                self.counters.lost_bytes += lost_bytes as u64;
 
-                    qlog_with_type!(QLOG_METRICS, self.qlog, q, {
-                        p.recovery.maybe_qlog(q, now);
-                    });
-                }
+                qlog_with_type!(QLOG_METRICS, self.qlog, q, {
+                    p.recovery.maybe_qlog(q, now);
+                });
             }
         }
 
@@ -8896,11 +8891,11 @@ impl<F: BufFactory> Connection<F> {
             .get_active()
             .is_ok_and(path::Path::can_reinit_recovery)
         {
-            if ex_data.recovery_config != self.recovery_config {
-                if let Ok(path) = self.paths.get_active_mut() {
-                    self.recovery_config = ex_data.recovery_config;
-                    path.reinit_recovery(&self.recovery_config);
-                }
+            if ex_data.recovery_config != self.recovery_config &&
+                let Ok(path) = self.paths.get_active_mut()
+            {
+                self.recovery_config = ex_data.recovery_config;
+                path.reinit_recovery(&self.recovery_config);
             }
 
             // Preserve the exact callback-supplied IEEE-754 value while
@@ -8962,14 +8957,16 @@ impl<F: BufFactory> Connection<F> {
             // 0-RTT packets anymore, so clear the buffer now.
             self.undecryptable_pkts.clear();
 
-            trace!("{} connection established: proto={:?} cipher={:?} curve={:?} sigalg={:?} resumed={} {:?}",
-                   self.trace_id,
-                   std::str::from_utf8(self.application_proto()),
-                   self.handshake.cipher(),
-                   self.handshake.curve(),
-                   self.handshake.sigalg(),
-                   self.handshake.is_resumed(),
-                   self.peer_parameters.effective());
+            trace!(
+                "{} connection established: proto={:?} cipher={:?} curve={:?} sigalg={:?} resumed={} {:?}",
+                self.trace_id,
+                std::str::from_utf8(self.application_proto()),
+                self.handshake.cipher(),
+                self.handshake.curve(),
+                self.handshake.sigalg(),
+                self.handshake.is_resumed(),
+                self.peer_parameters.effective()
+            );
         }
 
         Ok(())
@@ -9989,9 +9986,7 @@ impl<F: BufFactory> Connection<F> {
         if let Some((old_pid, old_local_addr, old_peer_addr)) = reused_cid_info {
             trace!(
                 "{} reused CID seq {in_scid_seq} of ({old_local_addr},{old_peer_addr}) (path {old_pid}) on ({},{})",
-                self.trace_id,
-                info.to,
-                info.from
+                self.trace_id, info.to, info.from
             );
 
             self.paths.notify_event(PathEvent::ReusedSourceConnectionId(
@@ -10477,10 +10472,10 @@ pub use crate::recovery::StartupExitReason;
 
 pub use crate::stream::StreamIter;
 
+pub use crate::transport_params::MAX_ACK_DELAY_EXPONENT;
 pub use crate::transport_params::TransportParams;
 pub use crate::transport_params::UnknownTransportParameter;
 pub use crate::transport_params::UnknownTransportParameters;
-pub use crate::transport_params::MAX_ACK_DELAY_EXPONENT;
 
 pub use crate::buffers::BufFactory;
 pub use crate::buffers::BufSplit;

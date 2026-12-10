@@ -104,8 +104,8 @@ mod tests {
     use quiche::h3::NameValue;
 
     #[test]
-    fn final_section_and_literal_tabs_survive_encoding(
-    ) -> Result<(), Box<dyn Error>> {
+    fn final_section_and_literal_tabs_survive_encoding()
+    -> Result<(), Box<dyn Error>> {
         let mut output = Vec::new();
         encode_records(
             &b"# comment\r\nx-test\tvalue\twith tab\r\n\r\n:method\tGET"[..],

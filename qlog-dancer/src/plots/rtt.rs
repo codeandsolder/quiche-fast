@@ -28,9 +28,9 @@
 use crate::plots::fallible::canvas_area;
 use crate::plots::fallible::checked_time_range;
 use crate::plots::fallible::invalid_chart;
+use plotters::coord::Shift;
 use plotters::coord::types::RangedCoordf32;
 use plotters::coord::types::RangedCoordf64;
-use plotters::coord::Shift;
 use plotters::prelude::Cartesian2d;
 use plotters::prelude::ChartBuilder;
 use plotters::prelude::ChartContext;
@@ -44,13 +44,13 @@ use plotters_canvas::CanvasBackend;
 use std::error::Error;
 
 use super::minmax::XYMinMax;
+use crate::plots::PlotParameters;
 use crate::plots::chart_label_style;
 use crate::plots::chart_subtitle_style;
 use crate::plots::colors::BROWN;
 use crate::plots::colors::ORANGE;
 use crate::plots::colors::SOFT_PINK;
 use crate::plots::draw_mesh;
-use crate::plots::PlotParameters;
 use crate::seriesstore::SeriesStore;
 
 fn padded_rtt_max(value: f32) -> Result<f32, Box<dyn Error>> {
@@ -169,8 +169,8 @@ mod tests {
     use plotters::prelude::BitMapBackend;
 
     #[test]
-    fn rtt_bounds_are_nonempty_precise_and_validate_nonfinite_data(
-    ) -> Result<(), Box<dyn Error>> {
+    fn rtt_bounds_are_nonempty_precise_and_validate_nonfinite_data()
+    -> Result<(), Box<dyn Error>> {
         assert_eq!(padded_rtt_max(0.0)?, 1.0);
         assert_eq!(padded_rtt_max(100.0)?, 110.0);
         assert_eq!(padded_rtt_max(f32::MAX)?, f32::MAX);

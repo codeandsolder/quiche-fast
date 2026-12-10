@@ -32,18 +32,18 @@ use crate::actions::h3::Action;
 use crate::config::Config;
 use crate::quiche;
 
+use super::ClientError;
+use super::ClientState;
+use super::CloseTriggerFrames;
+use super::ConnectionSummary;
+use super::MAX_DATAGRAM_SIZE;
+use super::ParsedArgs;
+use super::QUIC_VERSION;
 use super::action_queue::ActionQueue;
 use super::parse_args;
 use super::parse_streams;
 use super::sync_io::SyncIo;
 use super::sync_io::TxStatus;
-use super::ClientError;
-use super::ClientState;
-use super::CloseTriggerFrames;
-use super::ConnectionSummary;
-use super::ParsedArgs;
-use super::MAX_DATAGRAM_SIZE;
-use super::QUIC_VERSION;
 
 fn create_config(
     args: &Config, should_log_keys: bool,
@@ -273,8 +273,8 @@ fn provide_connection_ids(
 ///
 /// # Errors
 /// Returns an error if the operating system random source fails.
-pub fn generate_cid_and_reset_token(
-) -> Result<(quiche::ConnectionId<'static>, u128), ClientError> {
+pub fn generate_cid_and_reset_token()
+-> Result<(quiche::ConnectionId<'static>, u128), ClientError> {
     let mut scid = [0; quiche::MAX_CONN_ID_LEN];
     btls::rand::rand_bytes(&mut scid)
         .map_err(|error| ClientError::Other(error.to_string()))?;

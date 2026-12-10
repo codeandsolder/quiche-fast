@@ -31,17 +31,17 @@ use std::time::Duration;
 
 use crate::fixtures::h3i_fixtures;
 use crate::fixtures::start_server;
-use h3i::actions::h3::send_headers_frame;
 use h3i::actions::h3::Action;
 use h3i::actions::h3::StreamEvent;
 use h3i::actions::h3::StreamEventType;
 use h3i::actions::h3::WaitType;
+use h3i::actions::h3::send_headers_frame;
 use h3i::client::connection_summary::CloseTriggerFrames;
 use h3i::client::connection_summary::ConnectionSummary;
 use h3i::frame::CloseTriggerFrame;
 use h3i::frame::H3iFrame;
-use h3i::quiche::h3::frame::Frame;
 use h3i::quiche::ConnectionError;
+use h3i::quiche::h3::frame::Frame;
 use tokio::time::timeout;
 
 type TestResult = Result<(), Box<dyn std::error::Error + Send + Sync>>;
@@ -124,9 +124,11 @@ async fn async_close_trigger_does_not_require_polling_summary() -> TestResult {
         h3i::client::async_client::connect(&config, actions(), Some(triggers()))
             .await?;
     // The server must observe the close before the caller polls completion.
-    assert!(timeout(Duration::from_secs(5), server_closed.recv())
-        .await?
-        .is_some());
+    assert!(
+        timeout(Duration::from_secs(5), server_closed.recv())
+            .await?
+            .is_some()
+    );
     let summary = timeout(Duration::from_secs(5), completion).await??;
     check_summary(&summary);
     Ok(())
@@ -146,9 +148,12 @@ async fn async_empty_close_trigger_closes_without_a_request() -> TestResult {
         )),
     )
     .await?;
-    assert!(timeout(Duration::from_secs(5), server_closed.recv())
-        .await?
-        .is_some());
+    drop(config);
+    assert!(
+        timeout(Duration::from_secs(5), server_closed.recv())
+            .await?
+            .is_some()
+    );
     let summary = timeout(Duration::from_secs(5), completion).await??;
     assert!(summary.stream_map.is_empty());
     assert!(summary.stream_map.all_close_trigger_frames_seen());

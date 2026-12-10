@@ -84,11 +84,11 @@ fn elapsed_millis(
 
 use super::Error;
 use super::Event;
+use super::QLOGFILESEQ_URI;
 use super::QlogSeq;
 use super::Result;
 use super::Serialize;
 use super::TraceSeq;
-use super::QLOGFILESEQ_URI;
 
 #[derive(PartialEq, Eq, Debug)]
 pub enum StreamerState {
@@ -485,9 +485,9 @@ mod tests {
     use std::sync::Mutex;
 
     use super::*;
+    use crate::events::RawInfo;
     use crate::events::quic;
     use crate::events::quic::QuicFrame;
-    use crate::events::RawInfo;
     use crate::testing::*;
 
     use serde_json::json;
@@ -515,8 +515,8 @@ mod tests {
         }
     }
 
-    fn capture_writer(
-    ) -> (Box<dyn std::io::Write + Send + Sync>, Arc<Mutex<Vec<u8>>>) {
+    fn capture_writer()
+    -> (Box<dyn std::io::Write + Send + Sync>, Arc<Mutex<Vec<u8>>>) {
         let bytes = Arc::new(Mutex::new(Vec::new()));
         let writer = CaptureWriter {
             bytes: Arc::clone(&bytes),

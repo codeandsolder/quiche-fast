@@ -26,9 +26,9 @@
 
 //! Browser-side collection of records from the shared qlog decoder.
 
+use qlog::QlogSeq;
 use qlog::reader::Event;
 use qlog::reader::QlogSeqDecoder;
-use qlog::QlogSeq;
 
 #[derive(Default)]
 pub struct SqlogStream {
@@ -103,8 +103,8 @@ mod tests {
     }
 
     #[test]
-    fn arbitrary_chunk_lengths_and_all_split_positions_preserve_records(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn arbitrary_chunk_lengths_and_all_split_positions_preserve_records()
+    -> Result<(), Box<dyn std::error::Error>> {
         let bytes = sample();
         for size in [1, 2, 3, 5, 7, 31, bytes.len(), bytes.len() + 1] {
             let mut stream = SqlogStream::default();
@@ -129,8 +129,8 @@ mod tests {
     }
 
     #[test]
-    fn header_and_last_event_are_not_parsed_until_complete(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn header_and_last_event_are_not_parsed_until_complete()
+    -> Result<(), Box<dyn std::error::Error>> {
         let mut stream = SqlogStream::default();
         let prefix = format!("\u{1e}{}", &HEADER[..HEADER.len() / 2]);
         stream.push_chunk(prefix.as_bytes())?;
@@ -147,59 +147,69 @@ mod tests {
     }
 
     #[test]
-    fn invalid_header_and_events_are_reported_not_dropped(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn invalid_header_and_events_are_reported_not_dropped()
+    -> Result<(), Box<dyn std::error::Error>> {
         let mut missing_header = SqlogStream::default();
         assert!(missing_header.finish().is_err());
         let mut missing_separator = SqlogStream::default();
         assert!(missing_separator.push_chunk(HEADER.as_bytes()).is_err());
 
         let mut invalid_header = SqlogStream::default();
-        assert!(invalid_header
-            .push_chunk(b"\x1e{bad}\x1e")
-            .err()
-            .ok_or("invalid header")?
-            .to_string()
-            .contains("invalid qlog header"));
+        assert!(
+            invalid_header
+                .push_chunk(b"\x1e{bad}\x1e")
+                .err()
+                .ok_or("invalid header")?
+                .to_string()
+                .contains("invalid qlog header")
+        );
 
         let mut invalid_event = SqlogStream::default();
-        assert!(invalid_event
-            .push_chunk(format!("\u{1e}{HEADER}\n\u{1e}{{bad}}\u{1e}").as_bytes())
-            .err()
-            .ok_or("invalid event")?
-            .to_string()
-            .contains("invalid qlog event #1"));
+        assert!(
+            invalid_event
+                .push_chunk(
+                    format!("\u{1e}{HEADER}\n\u{1e}{{bad}}\u{1e}").as_bytes()
+                )
+                .err()
+                .ok_or("invalid event")?
+                .to_string()
+                .contains("invalid qlog event #1")
+        );
         Ok(())
     }
 
     #[test]
-    fn malformed_eof_and_wrong_serialization_format_are_errors(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn malformed_eof_and_wrong_serialization_format_are_errors()
+    -> Result<(), Box<dyn std::error::Error>> {
         let mut truncated = SqlogStream::default();
         truncated.push_chunk(
             format!("\u{1e}{HEADER}\n\u{1e}{{\"time\":1").as_bytes(),
         )?;
-        assert!(truncated
-            .finish()
-            .err()
-            .ok_or("invalid final event must be reported")?
-            .to_string()
-            .contains("invalid qlog event #1"));
+        assert!(
+            truncated
+                .finish()
+                .err()
+                .ok_or("invalid final event must be reported")?
+                .to_string()
+                .contains("invalid qlog event #1")
+        );
 
         let invalid_format = HEADER.replace("JSON-SEQ", "JSON");
         let mut wrong_format = SqlogStream::default();
-        assert!(wrong_format
-            .push_chunk(format!("\u{1e}{invalid_format}\n\u{1e}").as_bytes())
-            .err()
-            .ok_or("non-sequential qlog must be rejected")?
-            .to_string()
-            .contains("expected JSON-SEQ"));
+        assert!(
+            wrong_format
+                .push_chunk(format!("\u{1e}{invalid_format}\n\u{1e}").as_bytes())
+                .err()
+                .ok_or("non-sequential qlog must be rejected")?
+                .to_string()
+                .contains("expected JSON-SEQ")
+        );
         Ok(())
     }
 
     #[test]
-    fn known_qlog_event_and_header_vantage_point_are_preserved(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn known_qlog_event_and_header_vantage_point_are_preserved()
+    -> Result<(), Box<dyn std::error::Error>> {
         let typed = r#"{"time":3.0,"name":"quic:packet_sent","data":{"header":{"packet_type":"handshake","packet_number":4},"raw":{"length":100}}}"#;
         let mut stream = SqlogStream::default();
         stream
@@ -224,8 +234,8 @@ mod tests {
     }
 
     #[test]
-    fn header_only_and_trailing_separator_are_valid(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn header_only_and_trailing_separator_are_valid()
+    -> Result<(), Box<dyn std::error::Error>> {
         let mut stream = SqlogStream::default();
         stream.push_chunk(format!("\u{1e}{HEADER}\n\u{1e}").as_bytes())?;
         stream.finish()?;

@@ -28,6 +28,7 @@ pub mod acceptor;
 #[cfg(target_os = "linux")]
 mod linux_recv;
 
+use super::QuicheConnection;
 use super::connection::ConnectionMap;
 use super::connection::ConnectionMapCommand;
 use super::connection::HandshakeInfo;
@@ -36,12 +37,11 @@ use super::connection::InitialQuicConnection;
 use super::connection::QuicConnectionParams;
 use super::connection::RouteLease;
 use super::io::worker::WriterConfig;
-use super::QuicheConnection;
+use crate::metrics::Metrics;
 use crate::metrics::labels;
 use crate::metrics::quic_expensive_metrics_ip_reduce;
-use crate::metrics::Metrics;
-use crate::quic::connection::SharedConnectionIdGenerator;
 use crate::quic::DscpHandle;
+use crate::quic::connection::SharedConnectionIdGenerator;
 use crate::settings::Config;
 use datagram_socket::DatagramSocketRecv;
 use datagram_socket::DatagramSocketSend;
@@ -54,9 +54,9 @@ use std::io;
 use std::net::SocketAddr;
 use std::pin::Pin;
 use std::sync::Arc;
-use std::task::ready;
 use std::task::Context;
 use std::task::Poll;
+use std::task::ready;
 use std::time::Duration;
 use std::time::Instant;
 use std::time::SystemTime;
@@ -194,11 +194,11 @@ where
         #[cfg(feature = "perf-quic-listener-metrics")]
         let start = std::time::Instant::now();
 
-        if let Some(dcid) = short_dcid(&incoming.buf) {
-            if let Some(ev_sender) = self.conns.get(&dcid) {
-                let _ = ev_sender.try_send(incoming);
-                return Ok(());
-            }
+        if let Some(dcid) = short_dcid(&incoming.buf) &&
+            let Some(ev_sender) = self.conns.get(&dcid)
+        {
+            let _ = ev_sender.try_send(incoming);
+            return Ok(());
         }
 
         let hdr =
@@ -280,14 +280,13 @@ where
             true,
         )?;
         self.metrics.accepted_initial_packet_count().inc();
-        if self.config.enable_expensive_packet_count_metrics {
-            if let Some(peer_ip) =
+        if self.config.enable_expensive_packet_count_metrics &&
+            let Some(peer_ip) =
                 quic_expensive_metrics_ip_reduce(conn.peer_addr().ip())
-            {
-                self.metrics
-                    .expensive_accepted_initial_packet_count(peer_ip)
-                    .inc();
-            }
+        {
+            self.metrics
+                .expensive_accepted_initial_packet_count(peer_ip)
+                .inc();
         }
         send_permit.send(Ok(conn));
         Ok(())
@@ -520,17 +519,16 @@ where
             .rejected_initial_packet_count(err_type.clone())
             .inc();
 
-        if self.config.enable_expensive_packet_count_metrics {
-            if let Some(peer_ip) =
+        if self.config.enable_expensive_packet_count_metrics &&
+            let Some(peer_ip) =
                 quic_expensive_metrics_ip_reduce(peer_addr.ip())
-            {
-                self.metrics
-                    .expensive_rejected_initial_packet_count(
-                        err_type.clone(),
-                        peer_ip,
-                    )
-                    .inc();
-            }
+        {
+            self.metrics
+                .expensive_rejected_initial_packet_count(
+                    err_type.clone(),
+                    peer_ip,
+                )
+                .inc();
         }
 
         if matches!(err_type, labels::QuicInvalidInitialPacketError::Unexpected) {
@@ -702,17 +700,17 @@ mod tests {
     use super::acceptor::ConnectionAcceptorConfig;
     use super::*;
 
+    use crate::ConnectionParams;
+    use crate::ServerH3Driver;
     use crate::http3::settings::Http3Settings;
     use crate::metrics::DefaultMetrics;
-    use crate::quic::connection::SimpleConnectionIdGenerator;
     use crate::quic::Dscp;
+    use crate::quic::connection::SimpleConnectionIdGenerator;
     use crate::settings::Config;
     use crate::settings::Hooks;
     use crate::settings::QuicSettings;
     use crate::settings::TlsCertificatePaths;
     use crate::socket::SocketCapabilities;
-    use crate::ConnectionParams;
-    use crate::ServerH3Driver;
 
     use datagram_socket::MAX_DATAGRAM_SIZE;
     use futures::FutureExt as _;
@@ -960,8 +958,8 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn idle_listener_releases_socket_after_stream_drop(
-    ) -> crate::QuicResult<()> {
+    async fn idle_listener_releases_socket_after_stream_drop()
+    -> crate::QuicResult<()> {
         let socket = UdpSocket::bind("127.0.0.1:0").await?;
         let addr = socket.local_addr()?;
         let streams = crate::listen(
@@ -1076,8 +1074,8 @@ mod tests {
     }
 
     #[test]
-    fn fatal_receive_error_terminates_router_and_reaches_accept_stream(
-    ) -> crate::QuicResult<()> {
+    fn fatal_receive_error_terminates_router_and_reaches_accept_stream()
+    -> crate::QuicResult<()> {
         let (mut router, mut accepts) = test_router(ErrorReceiver {
             kind: io::ErrorKind::PermissionDenied,
             calls: 0,
@@ -1096,8 +1094,8 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn transient_receive_errors_back_off_and_shutdown_still_progresses(
-    ) -> crate::QuicResult<()> {
+    async fn transient_receive_errors_back_off_and_shutdown_still_progresses()
+    -> crate::QuicResult<()> {
         tokio::time::pause();
         let (mut router, accepts) = test_router(ErrorReceiver {
             kind: io::ErrorKind::ConnectionRefused,

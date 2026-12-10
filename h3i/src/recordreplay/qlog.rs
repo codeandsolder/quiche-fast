@@ -27,6 +27,12 @@
 use std::collections::BTreeMap;
 
 use crate::quiche;
+use qlog::events::Event;
+use qlog::events::EventData;
+use qlog::events::EventImportance;
+use qlog::events::ExData;
+use qlog::events::JsonEvent;
+use qlog::events::RawInfo;
 use qlog::events::http3::FrameCreated;
 use qlog::events::http3::Http3Frame;
 use qlog::events::http3::HttpHeader;
@@ -37,27 +43,21 @@ use qlog::events::http3::StreamTypeSet;
 use qlog::events::quic::ErrorSpace;
 use qlog::events::quic::PacketSent;
 use qlog::events::quic::QuicFrame;
-use qlog::events::Event;
-use qlog::events::EventData;
-use qlog::events::EventImportance;
-use qlog::events::ExData;
-use qlog::events::JsonEvent;
-use qlog::events::RawInfo;
-use quiche::h3::frame::Frame;
 use quiche::h3::Header;
 use quiche::h3::NameValue;
+use quiche::h3::frame::Frame;
 
 use serde_json::json;
 
+use crate::HTTP3_CONTROL_STREAM_TYPE_ID;
+use crate::HTTP3_PUSH_STREAM_TYPE_ID;
+use crate::QPACK_DECODER_STREAM_TYPE_ID;
+use crate::QPACK_ENCODER_STREAM_TYPE_ID;
 use crate::actions::h3::Action;
 use crate::actions::h3::ExpectedStreamSendResult;
 use crate::actions::h3::WaitType;
 use crate::client::ClientError;
 use crate::fake_packet_sent;
-use crate::HTTP3_CONTROL_STREAM_TYPE_ID;
-use crate::HTTP3_PUSH_STREAM_TYPE_ID;
-use crate::QPACK_DECODER_STREAM_TYPE_ID;
-use crate::QPACK_ENCODER_STREAM_TYPE_ID;
 
 /// A qlog event representation using either the official RFC format or a
 /// custom JSON event.
@@ -351,15 +351,14 @@ fn record_expected_result(
         } => Some(expected_result),
         _ => None,
     };
-    if let (Some(expected), QlogEvent::Event { ex_data, .. }) = (expected, event)
+    if let (Some(expected), QlogEvent::Event { ex_data, .. }) = (expected, event) &&
+        !matches!(expected, ExpectedStreamSendResult::Ok)
     {
-        if !matches!(expected, ExpectedStreamSendResult::Ok) {
-            ex_data.insert(
-                "h3i_expected_result".into(),
-                serde_json::to_value(expected)
-                    .map_err(|error| ClientError::Other(error.to_string()))?,
-            );
-        }
+        ex_data.insert(
+            "h3i_expected_result".into(),
+            serde_json::to_value(expected)
+                .map_err(|error| ClientError::Other(error.to_string()))?,
+        );
     }
     Ok(())
 }
@@ -734,7 +733,6 @@ mod tests {
     use crate::actions::h3::StreamEventType;
     use std::time::Duration;
 
-    use super::actions_from_qlog;
     use super::Action;
     use super::Event;
     use super::ExpectedStreamSendResult;
@@ -744,6 +742,7 @@ mod tests {
     use super::JsonEvent;
     use super::QlogEvent;
     use super::WaitType;
+    use super::actions_from_qlog;
     use crate::quiche;
 
     const NOW: f64 = 123.0;
@@ -847,8 +846,8 @@ mod tests {
     }
 
     #[test]
-    fn deser_http_headers_host_overrid_to_action(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn deser_http_headers_host_overrid_to_action()
+    -> Result<(), Box<dyn std::error::Error>> {
         let serialized = r#"{"time":0.074725,"name":"http3:frame_created","data":{"stream_id":0,"frame":{"frame_type":"headers","headers":[{"name":":method","value":"GET"},{"name":":authority","value":"bla.com"},{"name":":path","value":"/"},{"name":":scheme","value":"https"}]}},"fin_stream":true}"#;
         let deserialized = serde_json::from_str::<Event>(serialized)?;
         let actions = actions_from_qlog(deserialized, Some("example.org"))?;
@@ -873,8 +872,8 @@ mod tests {
     }
 
     #[test]
-    fn deser_http_headers_literal_to_action(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn deser_http_headers_literal_to_action()
+    -> Result<(), Box<dyn std::error::Error>> {
         let serialized = r#"{"time":0.074725,"name":"http3:frame_created","data":{"stream_id":0,"frame":{"frame_type":"headers","headers":[{"name":":method","value":"GET"},{"name":":authority","value":"bla.com"},{"name":":path","value":"/"},{"name":":scheme","value":"https"},{"name":"Foo","value":"bar"}]}},"fin_stream":true,"literal_headers":true}"#;
         let deserialized = serde_json::from_str::<Event>(serialized)?;
         let actions = actions_from_qlog(deserialized, None)?;
@@ -963,8 +962,8 @@ mod tests {
     }
 
     #[test]
-    fn replay_preserves_other_actions_and_waits(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn replay_preserves_other_actions_and_waits()
+    -> Result<(), Box<dyn std::error::Error>> {
         use crate::actions::h3::RequiredStreamsQuota;
         for action in [
             Action::SendHeadersFrame {
@@ -1033,8 +1032,8 @@ mod tests {
     }
 
     #[test]
-    fn replay_preserves_nondefault_send_expectations(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn replay_preserves_nondefault_send_expectations()
+    -> Result<(), Box<dyn std::error::Error>> {
         for expected_result in [
             ExpectedStreamSendResult::OkExact(19),
             ExpectedStreamSendResult::Error(quiche::Error::StreamStopped(0x102)),
@@ -1077,8 +1076,8 @@ mod tests {
     }
 
     #[test]
-    fn replay_preserves_settings_wire_order_and_known_ids(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn replay_preserves_settings_wire_order_and_known_ids()
+    -> Result<(), Box<dyn std::error::Error>> {
         let frame = Frame::Settings {
             max_field_section_size: Some(123),
             qpack_max_table_capacity: None,
@@ -1103,8 +1102,8 @@ mod tests {
     }
 
     #[test]
-    fn invalid_actions_fail_without_panicking(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn invalid_actions_fail_without_panicking()
+    -> Result<(), Box<dyn std::error::Error>> {
         for json in [
             r#"{"time":0.0,"name":"http3:frame_created","data":{"stream_id":0,"frame":{"frame_type":"data"}}}"#,
             r#"{"time":0.0,"name":"http3:frame_created","data":{"stream_id":0,"frame":{"frame_type":"priority_update","priority_field_value":"u=1"}}}"#,

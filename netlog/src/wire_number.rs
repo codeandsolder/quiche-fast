@@ -25,9 +25,9 @@
 // SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 //! Chromium serializes integers either directly or as decimal strings.
-use serde::de::Error;
 use serde::Deserialize;
 use serde::Deserializer;
+use serde::de::Error;
 use std::fmt::Display;
 use std::str::FromStr;
 
@@ -112,8 +112,8 @@ mod tests {
     }
 
     #[test]
-    fn exact_integer_encodings_accept_mixed_values_and_reject_invalid_ones(
-    ) -> Result<(), serde_json::Error> {
+    fn exact_integer_encodings_accept_mixed_values_and_reject_invalid_ones()
+    -> Result<(), serde_json::Error> {
         let record: Record = serde_json::from_str(
             r#"{"value":"18446744073709551615","values":[0,"9007199254740993",42]}"#,
         )?;
@@ -127,10 +127,12 @@ mod tests {
             r#""18446744073709551616""#,
             "null",
         ] {
-            assert!(serde_json::from_str::<Record>(&format!(
-                r#"{{"value":{value},"values":[]}}"#
-            ))
-            .is_err());
+            assert!(
+                serde_json::from_str::<Record>(&format!(
+                    r#"{{"value":{value},"values":[]}}"#
+                ))
+                .is_err()
+            );
         }
         Ok(())
     }

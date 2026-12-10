@@ -31,9 +31,9 @@
 use std::cmp;
 use std::time::Instant;
 
-use super::rtt::RttStats;
 use super::Acked;
 use super::Sent;
+use super::rtt::RttStats;
 
 use super::Congestion;
 use super::CongestionControlOps;

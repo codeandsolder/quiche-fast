@@ -24,10 +24,10 @@
 // NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 // SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::sync::atomic::AtomicUsize;
 use std::sync::atomic::Ordering;
-use std::sync::Arc;
 use std::time::Duration;
 
 use btls::ssl::BoxSelectCertFinish;
@@ -35,9 +35,9 @@ use btls::ssl::ClientHello;
 use btls::ssl::SslContextBuilder;
 use btls::ssl::SslFiletype;
 use btls::ssl::SslMethod;
-use h3i::actions::h3::send_headers_frame;
 use h3i::actions::h3::Action;
 use h3i::actions::h3::WaitType;
+use h3i::actions::h3::send_headers_frame;
 use h3i::quiche::ConnectionError;
 use h3i::quiche::{
     self,
@@ -91,8 +91,8 @@ where
 }
 
 #[tokio::test]
-async fn native_client_handshake_timeout_includes_initial_packet_flight(
-) -> tokio_quiche::QuicResult<()> {
+async fn native_client_handshake_timeout_includes_initial_packet_flight()
+-> tokio_quiche::QuicResult<()> {
     use tokio_quiche::socket::Socket;
     let silent_peer = UdpSocket::bind("127.0.0.1:0").await?;
     let socket = UdpSocket::bind("127.0.0.1:0").await?;
@@ -125,8 +125,8 @@ impl datagram_socket::DatagramSocketSend for BlockedSender {
 }
 
 #[tokio::test]
-async fn native_client_handshake_deadline_survives_permanently_blocked_send(
-) -> tokio_quiche::QuicResult<()> {
+async fn native_client_handshake_deadline_survives_permanently_blocked_send()
+-> tokio_quiche::QuicResult<()> {
     use tokio_quiche::socket::Socket;
     let silent_peer = UdpSocket::bind("127.0.0.1:0").await?;
     let socket = UdpSocket::bind("127.0.0.1:0").await?;

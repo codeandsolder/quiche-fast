@@ -27,8 +27,8 @@
 use std::time::Duration;
 use std::time::Instant;
 
-use super::record_minimum_baseline;
 use super::RttJumpUpdate;
+use super::record_minimum_baseline;
 
 // An RTT jump is a sustained RTT increase above the connection-lifetime minimum
 // RTT. The GlobalMin detector treats samples above 3x that baseline as

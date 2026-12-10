@@ -31,11 +31,11 @@ use futures::StreamExt;
 use futures_util::future::try_join_all;
 use std::time::Duration;
 use tokio::time::timeout;
+use tokio_quiche::ConnectionParams;
+use tokio_quiche::InitialQuicConnection;
 use tokio_quiche::listen;
 use tokio_quiche::metrics::DefaultMetrics;
 use tokio_quiche::settings::Hooks;
-use tokio_quiche::ConnectionParams;
-use tokio_quiche::InitialQuicConnection;
 use tracing::instrument::WithSubscriber;
 
 pub mod async_callbacks;
@@ -180,12 +180,13 @@ async fn quiche_logs_forwarded_server_side() -> QuicResult<()> {
 
         assert_eq!(res_map.len(), 1);
 
-        assert!(cx
-            .records()
-            .iter()
-            .any(|(level, message)| (message.contains("rx pkt") ||
-                message.contains("tx pkt")) &&
-                *level == tracing::Level::TRACE));
+        assert!(
+            cx.records()
+                .iter()
+                .any(|(level, message)| (message.contains("rx pkt") ||
+                    message.contains("tx pkt")) &&
+                    *level == tracing::Level::TRACE)
+        );
         Ok(())
     }
     .with_subscriber(subscriber)
@@ -233,8 +234,8 @@ async fn test_ioworker_state_machine_pause() -> QuicResult<()> {
 }
 
 #[tokio::test]
-async fn native_client_handshakes_and_exchanges_http3_request(
-) -> tokio_quiche::QuicResult<()> {
+async fn native_client_handshakes_and_exchanges_http3_request()
+-> tokio_quiche::QuicResult<()> {
     use tokio_quiche::http3::driver::ClientH3Event;
     use tokio_quiche::http3::driver::H3Event;
     use tokio_quiche::http3::driver::NewClientRequest;
@@ -247,10 +248,12 @@ async fn native_client_handshakes_and_exchanges_http3_request(
         tokio_quiche::quic::connect(socket, Some("test.com")),
     )
     .await??;
-    assert!(connection
-        .audit_log_stats()
-        .transport_handshake_duration()
-        .is_some());
+    assert!(
+        connection
+            .audit_log_stats()
+            .transport_handshake_duration()
+            .is_some()
+    );
     controller
         .request_sender()
         .send(NewClientRequest {
@@ -263,11 +266,13 @@ async fn native_client_handshakes_and_exchanges_http3_request(
         loop {
             match controller.event_receiver_mut().recv().await {
                 Some(ClientH3Event::Core(H3Event::IncomingHeaders(headers))) => {
-                    assert!(headers
-                        .headers
-                        .iter()
-                        .any(|header| header.name() == b":status" &&
-                            header.value() == b"200"));
+                    assert!(
+                        headers
+                            .headers
+                            .iter()
+                            .any(|header| header.name() == b":status" &&
+                                header.value() == b"200")
+                    );
                     return Ok::<(), Box<dyn std::error::Error + Send + Sync>>(());
                 },
                 Some(ClientH3Event::Core(H3Event::ConnectionShutdown(_))) |
@@ -282,8 +287,8 @@ async fn native_client_handshakes_and_exchanges_http3_request(
 }
 
 #[tokio::test]
-async fn native_client_shutdown_waits_for_worker_and_is_idempotent(
-) -> tokio_quiche::QuicResult<()> {
+async fn native_client_shutdown_waits_for_worker_and_is_idempotent()
+-> tokio_quiche::QuicResult<()> {
     use datagram_socket::ShutdownConnectionExt as _;
     let (url, _hook, _audit) = start_server()?;
     let socket = tokio::net::UdpSocket::bind("127.0.0.1:0").await?;
@@ -307,11 +312,11 @@ async fn native_client_shutdown_waits_for_worker_and_is_idempotent(
 #[tokio::test]
 #[cfg(feature = "custom-client-dcid")]
 async fn test_connect_with_custom_dcid() -> tokio_quiche::QuicResult<()> {
+    use tokio_quiche::ClientH3Driver;
+    use tokio_quiche::ConnectionIdGenerator;
     use tokio_quiche::http3::settings::Http3Settings;
     use tokio_quiche::quic::connect_with_config;
     use tokio_quiche::socket::Socket;
-    use tokio_quiche::ClientH3Driver;
-    use tokio_quiche::ConnectionIdGenerator;
 
     let (url, _hook, _audit_stats_rx) = start_server()?;
     let addr = extract_host_ipv4(&url)?;
@@ -326,12 +331,14 @@ async fn test_connect_with_custom_dcid() -> tokio_quiche::QuicResult<()> {
     let mut params = ConnectionParams::default();
     params.dcid = Some(dcid);
 
-    assert!(timeout(
-        Duration::from_secs(5),
-        connect_with_config(socket, Some("127.0.0.1"), &params, h3_driver,),
-    )
-    .await?
-    .is_ok());
+    assert!(
+        timeout(
+            Duration::from_secs(5),
+            connect_with_config(socket, Some("127.0.0.1"), &params, h3_driver,),
+        )
+        .await?
+        .is_ok()
+    );
     Ok(())
 }
 

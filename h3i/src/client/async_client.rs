@@ -27,34 +27,34 @@
 //! Responsible for creating a [`tokio_quiche::quic::QuicheConnection`] and
 //! yielding I/O to tokio-quiche.
 
-use std::future::pending;
 use std::future::Future;
+use std::future::pending;
 use std::time::Duration;
 use tokio::sync::oneshot;
-use tokio::time::sleep_until;
 use tokio::time::Instant;
+use tokio::time::sleep_until;
+use tokio_quiche::ApplicationOverQuic;
+use tokio_quiche::ConnectionParams;
+use tokio_quiche::QuicResult;
 use tokio_quiche::metrics::Metrics;
 use tokio_quiche::quic::HandshakeInfo;
 use tokio_quiche::quic::QuicheConnection;
 use tokio_quiche::settings::Hooks;
 use tokio_quiche::settings::QuicSettings;
 use tokio_quiche::socket::Socket;
-use tokio_quiche::ApplicationOverQuic;
-use tokio_quiche::ConnectionParams;
-use tokio_quiche::QuicResult;
 
 use crate::actions::h3::Action;
-use crate::client::parse_args;
-use crate::client::parse_streams;
 use crate::client::ClientError;
 use crate::client::CloseTriggerFrames;
 use crate::client::ConnectionSummary;
-use crate::client::ParsedArgs;
 use crate::client::MAX_DATAGRAM_SIZE;
+use crate::client::ParsedArgs;
+use crate::client::parse_args;
+use crate::client::parse_streams;
 use crate::config::Config as H3iConfig;
 
-use super::action_queue::ActionQueue;
 use super::ClientState;
+use super::action_queue::ActionQueue;
 
 /// Connect to the socket.
 ///
@@ -64,7 +64,7 @@ pub async fn connect(
     args: &H3iConfig, frame_actions: Vec<Action>,
     close_trigger_frames: Option<CloseTriggerFrames>,
 ) -> Result<
-    impl Future<Output = Result<ConnectionSummary, ClientError>>,
+    impl Future<Output = Result<ConnectionSummary, ClientError>> + use<>,
     ClientError,
 > {
     let quic_settings = create_config(args);

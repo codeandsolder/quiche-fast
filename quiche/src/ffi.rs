@@ -25,8 +25,8 @@
 // SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 use std::ffi;
-use std::mem::offset_of;
 use std::mem::MaybeUninit;
+use std::mem::offset_of;
 use std::ptr;
 use std::slice;
 use std::sync::atomic;
@@ -82,11 +82,6 @@ use libc::socklen_t;
 use std::net::SocketAddr;
 use std::time::Instant;
 
-use crate::accept;
-use crate::connect;
-use crate::packet;
-use crate::tls;
-use crate::version_is_supported;
 use crate::Config;
 use crate::CongestionControlAlgorithm;
 use crate::Connection;
@@ -103,6 +98,11 @@ use crate::SocketAddrIter;
 use crate::StreamIter;
 use crate::TxBufferTrackingState;
 use crate::Type;
+use crate::accept;
+use crate::connect;
+use crate::packet;
+use crate::tls;
+use crate::version_is_supported;
 
 // Both socket2 and libc/windows-sys describe the target socket ABI.
 const _: () = {
@@ -428,7 +428,7 @@ unsafe fn c_str_to_str<'a>(
         .map_err(|_| ())
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_version() -> *const u8 {
     static VERSION: &str = concat!(env!("CARGO_PKG_VERSION"), "\0");
     VERSION.as_ptr()
@@ -452,7 +452,7 @@ impl log::Log for Logger {
     fn flush(&self) {}
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_enable_debug_logging(
     cb: Option<extern "C" fn(line: *const u8, argp: *mut c_void)>,
     argp: *mut c_void,
@@ -472,7 +472,7 @@ pub extern "C" fn quiche_enable_debug_logging(
     0
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_config_new(version: u32) -> *mut Config {
     into_raw_or_null(Config::new(version))
 }
@@ -499,28 +499,28 @@ fn bytes_operation<T>(
     op(receiver, input).map_or_else(|e| c_int::from(e.to_c()), |()| 0)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_config_load_cert_chain_from_pem_file(
     config: *mut Config, path: *const c_char,
 ) -> c_int {
     config_string_operation(config, path, Config::load_cert_chain_from_pem_file)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_config_load_priv_key_from_pem_file(
     config: *mut Config, path: *const c_char,
 ) -> c_int {
     config_string_operation(config, path, Config::load_priv_key_from_pem_file)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_config_load_verify_locations_from_file(
     config: *mut Config, path: *const c_char,
 ) -> c_int {
     config_string_operation(config, path, Config::load_verify_locations_from_file)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_config_load_verify_locations_from_directory(
     config: *mut Config, path: *const c_char,
 ) -> c_int {
@@ -531,58 +531,59 @@ pub extern "C" fn quiche_config_load_verify_locations_from_directory(
     )
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_config_set_curves_list(
     config: *mut Config, curves: *const c_char,
 ) -> c_int {
     config_string_operation(config, curves, Config::set_curves_list)
 }
 
-#[no_mangle]
-pub extern "C" fn quiche_config_verify_peer(config: *mut Config, v: bool) {
-    let config = ffi_mut!(config);
-
-    config.verify_peer(v);
+// Direct, infallible C configuration operations share the same pointer
+// validation. Fallible operations and argument conversions remain explicit.
+macro_rules! config_setters {
+    ($($export:ident => $method:ident($($arg:ident: $ty:ty),*);)*) => {
+        $(
+            #[unsafe(no_mangle)]
+            pub extern "C" fn $export(config: *mut Config, $($arg: $ty),*) {
+                let config = ffi_mut!(config);
+                config.$method($($arg),*);
+            }
+        )*
+    };
 }
 
-#[no_mangle]
-pub extern "C" fn quiche_config_grease(config: *mut Config, v: bool) {
-    let config = ffi_mut!(config);
-
-    config.grease(v);
+config_setters! {
+    quiche_config_verify_peer => verify_peer(v: bool);
+    quiche_config_grease => grease(v: bool);
+    quiche_config_discover_pmtu => discover_pmtu(v: bool);
+    quiche_config_set_pmtud_max_probes => set_pmtud_max_probes(max_probes: u8);
+    quiche_config_log_keys => log_keys();
+    quiche_config_enable_early_data => enable_early_data();
+    quiche_config_set_max_amplification_factor => set_max_amplification_factor(v: usize);
+    quiche_config_set_max_idle_timeout => set_max_idle_timeout(v: u64);
+    quiche_config_set_max_recv_udp_payload_size => set_max_recv_udp_payload_size(v: size_t);
+    quiche_config_set_initial_max_data => set_initial_max_data(v: u64);
+    quiche_config_set_initial_max_stream_data_bidi_local => set_initial_max_stream_data_bidi_local(v: u64);
+    quiche_config_set_initial_max_stream_data_bidi_remote => set_initial_max_stream_data_bidi_remote(v: u64);
+    quiche_config_set_initial_max_stream_data_uni => set_initial_max_stream_data_uni(v: u64);
+    quiche_config_set_initial_max_streams_bidi => set_initial_max_streams_bidi(v: u64);
+    quiche_config_set_initial_max_streams_uni => set_initial_max_streams_uni(v: u64);
+    quiche_config_set_ack_delay_exponent => set_ack_delay_exponent(v: u64);
+    quiche_config_set_max_ack_delay => set_max_ack_delay(v: u64);
+    quiche_config_set_disable_active_migration => set_disable_active_migration(v: bool);
+    quiche_config_set_initial_congestion_window_packets => set_initial_congestion_window_packets(packets: size_t);
+    quiche_config_enable_hystart => enable_hystart(v: bool);
+    quiche_config_enable_pacing => enable_pacing(v: bool);
+    quiche_config_set_max_pacing_rate => set_max_pacing_rate(v: u64);
+    quiche_config_enable_dgram => enable_dgram(enabled: bool, recv_queue_len: size_t, send_queue_len: size_t);
+    quiche_config_set_max_send_udp_payload_size => set_max_send_udp_payload_size(v: size_t);
+    quiche_config_set_max_connection_window => set_max_connection_window(v: u64);
+    quiche_config_set_max_stream_window => set_max_stream_window(v: u64);
+    quiche_config_set_active_connection_id_limit => set_active_connection_id_limit(v: u64);
+    quiche_config_set_disable_dcid_reuse => set_disable_dcid_reuse(v: bool);
 }
 
-#[no_mangle]
-pub extern "C" fn quiche_config_discover_pmtu(config: *mut Config, v: bool) {
-    let config = ffi_mut!(config);
-
-    config.discover_pmtu(v);
-}
-
-#[no_mangle]
-pub extern "C" fn quiche_config_set_pmtud_max_probes(
-    config: *mut Config, max_probes: u8,
-) {
-    let config = ffi_mut!(config);
-
-    config.set_pmtud_max_probes(max_probes);
-}
-
-#[no_mangle]
-pub extern "C" fn quiche_config_log_keys(config: *mut Config) {
-    let config = ffi_mut!(config);
-
-    config.log_keys();
-}
-
-#[no_mangle]
-pub extern "C" fn quiche_config_enable_early_data(config: *mut Config) {
-    let config = ffi_mut!(config);
-
-    config.enable_early_data();
-}
-
-#[no_mangle]
+#[unsafe(no_mangle)]
 /// Corresponds to the `Config::set_application_protos_wire_format` Rust
 /// function.
 pub extern "C" fn quiche_config_set_application_protos(
@@ -596,120 +597,14 @@ pub extern "C" fn quiche_config_set_application_protos(
     )
 }
 
-#[no_mangle]
-pub extern "C" fn quiche_config_set_max_amplification_factor(
-    config: *mut Config, v: usize,
-) {
-    let config = ffi_mut!(config);
-
-    config.set_max_amplification_factor(v);
-}
-
-#[no_mangle]
-pub extern "C" fn quiche_config_set_max_idle_timeout(
-    config: *mut Config, v: u64,
-) {
-    let config = ffi_mut!(config);
-
-    config.set_max_idle_timeout(v);
-}
-
-#[no_mangle]
-pub extern "C" fn quiche_config_set_max_recv_udp_payload_size(
-    config: *mut Config, v: size_t,
-) {
-    let config = ffi_mut!(config);
-
-    config.set_max_recv_udp_payload_size(v);
-}
-
-#[no_mangle]
-pub extern "C" fn quiche_config_set_initial_max_data(
-    config: *mut Config, v: u64,
-) {
-    let config = ffi_mut!(config);
-
-    config.set_initial_max_data(v);
-}
-
-#[no_mangle]
-pub extern "C" fn quiche_config_set_initial_max_stream_data_bidi_local(
-    config: *mut Config, v: u64,
-) {
-    let config = ffi_mut!(config);
-
-    config.set_initial_max_stream_data_bidi_local(v);
-}
-
-#[no_mangle]
-pub extern "C" fn quiche_config_set_initial_max_stream_data_bidi_remote(
-    config: *mut Config, v: u64,
-) {
-    let config = ffi_mut!(config);
-
-    config.set_initial_max_stream_data_bidi_remote(v);
-}
-
-#[no_mangle]
-pub extern "C" fn quiche_config_set_initial_max_stream_data_uni(
-    config: *mut Config, v: u64,
-) {
-    let config = ffi_mut!(config);
-
-    config.set_initial_max_stream_data_uni(v);
-}
-
-#[no_mangle]
-pub extern "C" fn quiche_config_set_initial_max_streams_bidi(
-    config: *mut Config, v: u64,
-) {
-    let config = ffi_mut!(config);
-
-    config.set_initial_max_streams_bidi(v);
-}
-
-#[no_mangle]
-pub extern "C" fn quiche_config_set_initial_max_streams_uni(
-    config: *mut Config, v: u64,
-) {
-    let config = ffi_mut!(config);
-
-    config.set_initial_max_streams_uni(v);
-}
-
-#[no_mangle]
-pub extern "C" fn quiche_config_set_ack_delay_exponent(
-    config: *mut Config, v: u64,
-) {
-    let config = ffi_mut!(config);
-
-    config.set_ack_delay_exponent(v);
-}
-
-#[no_mangle]
-pub extern "C" fn quiche_config_set_max_ack_delay(config: *mut Config, v: u64) {
-    let config = ffi_mut!(config);
-
-    config.set_max_ack_delay(v);
-}
-
-#[no_mangle]
-pub extern "C" fn quiche_config_set_disable_active_migration(
-    config: *mut Config, v: bool,
-) {
-    let config = ffi_mut!(config);
-
-    config.set_disable_active_migration(v);
-}
-
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_config_set_cc_algorithm_name(
     config: *mut Config, name: *const c_char,
 ) -> c_int {
     config_string_operation(config, name, Config::set_cc_algorithm_name)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_config_set_cc_algorithm(
     config: *mut Config, algo: c_int,
 ) -> c_int {
@@ -728,83 +623,7 @@ pub extern "C" fn quiche_config_set_cc_algorithm(
     0
 }
 
-#[no_mangle]
-pub extern "C" fn quiche_config_set_initial_congestion_window_packets(
-    config: *mut Config, packets: size_t,
-) {
-    let config = ffi_mut!(config);
-
-    config.set_initial_congestion_window_packets(packets);
-}
-
-#[no_mangle]
-pub extern "C" fn quiche_config_enable_hystart(config: *mut Config, v: bool) {
-    let config = ffi_mut!(config);
-
-    config.enable_hystart(v);
-}
-
-#[no_mangle]
-pub extern "C" fn quiche_config_enable_pacing(config: *mut Config, v: bool) {
-    let config = ffi_mut!(config);
-
-    config.enable_pacing(v);
-}
-
-#[no_mangle]
-pub extern "C" fn quiche_config_set_max_pacing_rate(config: *mut Config, v: u64) {
-    let config = ffi_mut!(config);
-
-    config.set_max_pacing_rate(v);
-}
-
-#[no_mangle]
-pub extern "C" fn quiche_config_enable_dgram(
-    config: *mut Config, enabled: bool, recv_queue_len: size_t,
-    send_queue_len: size_t,
-) {
-    let config = ffi_mut!(config);
-
-    config.enable_dgram(enabled, recv_queue_len, send_queue_len);
-}
-
-#[no_mangle]
-pub extern "C" fn quiche_config_set_max_send_udp_payload_size(
-    config: *mut Config, v: size_t,
-) {
-    let config = ffi_mut!(config);
-
-    config.set_max_send_udp_payload_size(v);
-}
-
-#[no_mangle]
-pub extern "C" fn quiche_config_set_max_connection_window(
-    config: *mut Config, v: u64,
-) {
-    let config = ffi_mut!(config);
-
-    config.set_max_connection_window(v);
-}
-
-#[no_mangle]
-pub extern "C" fn quiche_config_set_max_stream_window(
-    config: *mut Config, v: u64,
-) {
-    let config = ffi_mut!(config);
-
-    config.set_max_stream_window(v);
-}
-
-#[no_mangle]
-pub extern "C" fn quiche_config_set_active_connection_id_limit(
-    config: *mut Config, v: u64,
-) {
-    let config = ffi_mut!(config);
-
-    config.set_active_connection_id_limit(v);
-}
-
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_config_set_stateless_reset_token(
     config: *mut Config, v: *const u8,
 ) {
@@ -818,28 +637,19 @@ pub extern "C" fn quiche_config_set_stateless_reset_token(
     config.set_stateless_reset_token(Some(reset_token));
 }
 
-#[no_mangle]
-pub extern "C" fn quiche_config_set_disable_dcid_reuse(
-    config: *mut Config, v: bool,
-) {
-    let config = ffi_mut!(config);
-
-    config.set_disable_dcid_reuse(v);
-}
-
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_config_set_ticket_key(
     config: *mut Config, key: *const u8, key_len: size_t,
 ) -> c_int {
     bytes_operation(config, key, key_len, Config::set_ticket_key)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_config_free(config: *mut Config) {
     ffi_free!(config);
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_header_info(
     buf: *const u8, buf_len: size_t, dcil: size_t, version: *mut u32,
     ty: *mut u8, source_id: *mut u8, source_id_len: *mut size_t,
@@ -902,7 +712,7 @@ pub extern "C" fn quiche_header_info(
     0
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_accept(
     scid: *const u8, scid_len: size_t, odcid: *const u8, odcid_len: size_t,
     local: *const sockaddr, local_len: socklen_t, peer: *const sockaddr,
@@ -929,7 +739,7 @@ pub extern "C" fn quiche_accept(
     into_raw_or_null(accept(&scid, odcid.as_ref(), local, peer, config))
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_connect(
     server_name: *const c_char, scid: *const u8, scid_len: size_t,
     local: *const sockaddr, local_len: socklen_t, peer: *const sockaddr,
@@ -953,7 +763,7 @@ pub extern "C" fn quiche_connect(
     into_raw_or_null(connect(server_name, &scid, local, peer, config))
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_negotiate_version(
     scid: *const u8, scid_len: size_t, dcid: *const u8, dcid_len: size_t,
     out: *mut u8, out_len: size_t,
@@ -980,12 +790,12 @@ pub extern "C" fn quiche_negotiate_version(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub const extern "C" fn quiche_version_is_supported(version: u32) -> bool {
     version_is_supported(version)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_retry(
     scid: *const u8, scid_len: size_t, dcid: *const u8, dcid_len: size_t,
     new_scid: *const u8, new_scid_len: size_t, token: *const u8,
@@ -1025,7 +835,7 @@ pub extern "C" fn quiche_retry(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 #[cfg(feature = "custom-client-dcid")]
 pub extern "C" fn quiche_conn_new_with_tls_and_client_dcid(
     scid: *const u8, scid_len: size_t, dcid: *const u8, dcid_len: size_t,
@@ -1069,7 +879,7 @@ pub extern "C" fn quiche_conn_new_with_tls_and_client_dcid(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 #[cfg(not(feature = "custom-client-dcid"))]
 pub extern "C" fn quiche_conn_new_with_tls_and_client_dcid(
     _scid: *const u8, _scid_len: size_t, _dcid: *const u8, _dcid_len: size_t,
@@ -1081,7 +891,7 @@ pub extern "C" fn quiche_conn_new_with_tls_and_client_dcid(
     ptr::null_mut()
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_new_with_tls(
     scid: *const u8, scid_len: size_t, odcid: *const u8, odcid_len: size_t,
     local: *const sockaddr, local_len: socklen_t, peer: *const sockaddr,
@@ -1125,7 +935,7 @@ pub extern "C" fn quiche_conn_new_with_tls(
     into_raw_or_null(Connection::with_tls(&scid, start, local, peer, config, tls))
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_set_keylog_path(
     conn: *mut Connection, path: *const c_char,
 ) -> bool {
@@ -1165,7 +975,7 @@ unsafe fn file_from_owned_fd(fd: c_int) -> Option<std::fs::File> {
     Some(unsafe { std::fs::File::from_raw_fd(fd) })
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 #[cfg(unix)]
 pub extern "C" fn quiche_conn_set_keylog_fd(
     conn: *mut Connection, fd: c_int,
@@ -1182,7 +992,7 @@ pub extern "C" fn quiche_conn_set_keylog_fd(
     true
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 #[cfg(feature = "qlog")]
 pub extern "C" fn quiche_conn_set_qlog_path(
     conn: *mut Connection, path: *const c_char, log_title: *const c_char,
@@ -1214,7 +1024,7 @@ pub extern "C" fn quiche_conn_set_qlog_path(
     true
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 #[cfg(all(unix, feature = "qlog"))]
 pub extern "C" fn quiche_conn_set_qlog_fd(
     conn: *mut Connection, fd: c_int, log_title: *const c_char,
@@ -1239,14 +1049,14 @@ pub extern "C" fn quiche_conn_set_qlog_fd(
     true
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_set_session(
     conn: *mut Connection, buf: *const u8, buf_len: size_t,
 ) -> c_int {
     bytes_operation(conn, buf, buf_len, Connection::set_session)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_set_max_idle_timeout(
     conn: *mut Connection, v: u64,
 ) -> c_int {
@@ -1284,7 +1094,7 @@ impl RecvInfo {
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_recv(
     conn: *mut Connection, buf: *mut u8, buf_len: size_t, info: *const RecvInfo,
 ) -> ssize_t {
@@ -1340,7 +1150,7 @@ impl From<crate::SendInfo> for SendInfo {
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_send(
     conn: *mut Connection, out: *mut u8, out_len: size_t, out_info: *mut SendInfo,
 ) -> ssize_t {
@@ -1356,7 +1166,7 @@ pub extern "C" fn quiche_conn_send(
     )
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_send_on_path(
     conn: *mut Connection, out: *mut u8, out_len: size_t, from: *const sockaddr,
     from_len: socklen_t, to: *const sockaddr, to_len: socklen_t,
@@ -1390,7 +1200,7 @@ pub extern "C" fn quiche_conn_send_on_path(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_stream_recv(
     conn: *mut Connection, stream_id: u64, out: *mut u8, out_len: size_t,
     fin: *mut bool, out_error_code: *mut u64,
@@ -1426,7 +1236,7 @@ pub extern "C" fn quiche_conn_stream_recv(
     ssize_t::try_from(out_len).unwrap_or(ssize_t::MAX)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_stream_send(
     conn: *mut Connection, stream_id: u64, buf: *const u8, buf_len: size_t,
     fin: bool, out_error_code: *mut u64,
@@ -1456,7 +1266,7 @@ pub extern "C" fn quiche_conn_stream_send(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_stream_priority(
     conn: *mut Connection, stream_id: u64, urgency: u8, incremental: bool,
 ) -> c_int {
@@ -1469,7 +1279,7 @@ pub extern "C" fn quiche_conn_stream_priority(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_stream_shutdown(
     conn: *mut Connection, stream_id: u64, direction: c_int, err: u64,
 ) -> c_int {
@@ -1487,7 +1297,7 @@ pub extern "C" fn quiche_conn_stream_shutdown(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_stream_capacity(
     conn: *mut Connection, stream_id: u64,
 ) -> ssize_t {
@@ -1500,7 +1310,7 @@ pub extern "C" fn quiche_conn_stream_capacity(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_stream_readable(
     conn: *const Connection, stream_id: u64,
 ) -> bool {
@@ -1509,7 +1319,7 @@ pub extern "C" fn quiche_conn_stream_readable(
     conn.stream_readable(stream_id)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_stream_readable_next(conn: *mut Connection) -> i64 {
     let conn = ffi_mut!(conn, i64::from(FFI_ERR_INVALID_ARGUMENT));
 
@@ -1518,7 +1328,7 @@ pub extern "C" fn quiche_conn_stream_readable_next(conn: *mut Connection) -> i64
         .unwrap_or(-1)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_stream_writable(
     conn: *mut Connection, stream_id: u64, len: usize,
 ) -> c_int {
@@ -1533,7 +1343,7 @@ pub extern "C" fn quiche_conn_stream_writable(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_stream_writable_next(conn: *mut Connection) -> i64 {
     let conn = ffi_mut!(conn, i64::from(FFI_ERR_INVALID_ARGUMENT));
 
@@ -1542,7 +1352,7 @@ pub extern "C" fn quiche_conn_stream_writable_next(conn: *mut Connection) -> i64
         .unwrap_or(-1)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_stream_finished(
     conn: *const Connection, stream_id: u64,
 ) -> bool {
@@ -1551,7 +1361,7 @@ pub extern "C" fn quiche_conn_stream_finished(
     conn.stream_finished(stream_id)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_readable(
     conn: *const Connection,
 ) -> *mut StreamIter {
@@ -1560,7 +1370,7 @@ pub extern "C" fn quiche_conn_readable(
     Box::into_raw(Box::new(conn.readable()))
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_writable(
     conn: *const Connection,
 ) -> *mut StreamIter {
@@ -1569,7 +1379,7 @@ pub extern "C" fn quiche_conn_writable(
     Box::into_raw(Box::new(conn.writable()))
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_max_send_udp_payload_size(
     conn: *const Connection,
 ) -> usize {
@@ -1578,14 +1388,14 @@ pub extern "C" fn quiche_conn_max_send_udp_payload_size(
     conn.max_send_udp_payload_size()
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_is_readable(conn: *const Connection) -> bool {
     let conn = ffi_ref!(conn, false);
 
     conn.is_readable()
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_close(
     conn: *mut Connection, app: bool, err: u64, reason: *const u8,
     reason_len: size_t,
@@ -1602,7 +1412,7 @@ pub extern "C" fn quiche_conn_close(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_timeout_as_nanos(conn: *const Connection) -> u64 {
     let conn = ffi_ref!(conn, 0);
 
@@ -1613,7 +1423,7 @@ pub extern "C" fn quiche_conn_timeout_as_nanos(conn: *const Connection) -> u64 {
     })
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_timeout_as_millis(conn: *const Connection) -> u64 {
     let conn = ffi_ref!(conn, 0);
 
@@ -1624,7 +1434,7 @@ pub extern "C" fn quiche_conn_timeout_as_millis(conn: *const Connection) -> u64 
     })
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_on_timeout(conn: *mut Connection) {
     let conn = ffi_mut!(conn);
 
@@ -1640,7 +1450,7 @@ fn write_borrowed_bytes(
     out_len.write(len);
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_trace_id(
     conn: *const Connection, out: *mut *const u8, out_len: *mut size_t,
 ) {
@@ -1657,7 +1467,7 @@ pub struct ConnectionIdIter {
     index: usize,
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_source_ids(
     conn: *const Connection,
 ) -> *mut ConnectionIdIter {
@@ -1667,7 +1477,7 @@ pub extern "C" fn quiche_conn_source_ids(
     Box::into_raw(Box::new(ConnectionIdIter { cids, index: 0 }))
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_connection_id_iter_next(
     iter: *mut ConnectionIdIter, out: *mut *const u8, out_len: *mut size_t,
 ) -> bool {
@@ -1684,12 +1494,12 @@ pub extern "C" fn quiche_connection_id_iter_next(
     false
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_connection_id_iter_free(iter: *mut ConnectionIdIter) {
     ffi_free!(iter);
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_source_id(
     conn: *const Connection, out: *mut *const u8, out_len: *mut size_t,
 ) {
@@ -1699,7 +1509,7 @@ pub extern "C" fn quiche_conn_source_id(
     write_borrowed_bytes(out, out_len, Some(conn.source_id().as_ref()));
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_destination_id(
     conn: *const Connection, out: *mut *const u8, out_len: *mut size_t,
 ) {
@@ -1709,7 +1519,7 @@ pub extern "C" fn quiche_conn_destination_id(
     write_borrowed_bytes(out, out_len, Some(conn.destination_id().as_ref()));
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_application_proto(
     conn: *const Connection, out: *mut *const u8, out_len: *mut size_t,
 ) {
@@ -1719,7 +1529,7 @@ pub extern "C" fn quiche_conn_application_proto(
     write_borrowed_bytes(out, out_len, Some(conn.application_proto()));
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_peer_cert(
     conn: *const Connection, out: *mut *const u8, out_len: *mut size_t,
 ) {
@@ -1729,7 +1539,7 @@ pub extern "C" fn quiche_conn_peer_cert(
     write_borrowed_bytes(out, out_len, conn.peer_cert());
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_session(
     conn: *const Connection, out: *mut *const u8, out_len: *mut size_t,
 ) {
@@ -1739,7 +1549,7 @@ pub extern "C" fn quiche_conn_session(
     write_borrowed_bytes(out, out_len, conn.session());
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_server_name(
     conn: *const Connection, out: *mut *const u8, out_len: *mut size_t,
 ) {
@@ -1749,42 +1559,42 @@ pub extern "C" fn quiche_conn_server_name(
     write_borrowed_bytes(out, out_len, conn.server_name().map(str::as_bytes));
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_is_established(conn: *const Connection) -> bool {
     let conn = ffi_ref!(conn, false);
 
     conn.is_established()
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_is_resumed(conn: *const Connection) -> bool {
     let conn = ffi_ref!(conn, false);
 
     conn.is_resumed()
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_is_in_early_data(conn: *const Connection) -> bool {
     let conn = ffi_ref!(conn, false);
 
     conn.is_in_early_data()
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_is_draining(conn: *const Connection) -> bool {
     let conn = ffi_ref!(conn, false);
 
     conn.is_draining()
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_is_closed(conn: *const Connection) -> bool {
     let conn = ffi_ref!(conn, false);
 
     conn.is_closed()
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_is_timed_out(conn: *const Connection) -> bool {
     let conn = ffi_ref!(conn, false);
 
@@ -1808,7 +1618,7 @@ fn write_connection_error(
     true
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_peer_error(
     conn: *const Connection, is_app: *mut bool, error_code: *mut u64,
     reason: *mut *const u8, reason_len: *mut size_t,
@@ -1823,7 +1633,7 @@ pub extern "C" fn quiche_conn_peer_error(
     )
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_local_error(
     conn: *const Connection, is_app: *mut bool, error_code: *mut u64,
     reason: *mut *const u8, reason_len: *mut size_t,
@@ -1838,7 +1648,7 @@ pub extern "C" fn quiche_conn_local_error(
     )
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_stream_iter_next(
     iter: *mut StreamIter, stream_id: *mut u64,
 ) -> bool {
@@ -1853,7 +1663,7 @@ pub extern "C" fn quiche_stream_iter_next(
     false
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_stream_iter_free(iter: *mut StreamIter) {
     ffi_free!(iter);
 }
@@ -1905,7 +1715,7 @@ pub struct TransportParams {
     max_datagram_frame_size: i64,
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_stats(conn: *const Connection, out: *mut Stats) {
     let conn = ffi_ref!(conn);
     let out = ffi_out!(out);
@@ -1946,7 +1756,7 @@ pub extern "C" fn quiche_conn_stats(conn: *const Connection, out: *mut Stats) {
     });
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_peer_transport_params(
     conn: *const Connection, out: *mut TransportParams,
 ) -> bool {
@@ -2018,7 +1828,7 @@ pub struct PathStats {
     startup_exit_cwnd: u64,
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_path_stats(
     conn: *const Connection, idx: usize, out: *mut PathStats,
 ) -> c_int {
@@ -2065,14 +1875,14 @@ pub extern "C" fn quiche_conn_path_stats(
     0
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_is_server(conn: *const Connection) -> bool {
     let conn = ffi_ref!(conn, false);
 
     conn.is_server()
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_dgram_max_writable_len(
     conn: *const Connection,
 ) -> ssize_t {
@@ -2084,7 +1894,7 @@ pub extern "C" fn quiche_conn_dgram_max_writable_len(
     )
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_dgram_recv_front_len(
     conn: *const Connection,
 ) -> ssize_t {
@@ -2096,7 +1906,7 @@ pub extern "C" fn quiche_conn_dgram_recv_front_len(
     )
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_dgram_recv_queue_len(
     conn: *const Connection,
 ) -> ssize_t {
@@ -2105,7 +1915,7 @@ pub extern "C" fn quiche_conn_dgram_recv_queue_len(
     ssize_t::try_from(conn.dgram_recv_queue_len()).unwrap_or(ssize_t::MAX)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_dgram_recv_queue_byte_size(
     conn: *const Connection,
 ) -> ssize_t {
@@ -2114,7 +1924,7 @@ pub extern "C" fn quiche_conn_dgram_recv_queue_byte_size(
     ssize_t::try_from(conn.dgram_recv_queue_byte_size()).unwrap_or(ssize_t::MAX)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_dgram_send_queue_len(
     conn: *const Connection,
 ) -> ssize_t {
@@ -2123,7 +1933,7 @@ pub extern "C" fn quiche_conn_dgram_send_queue_len(
     ssize_t::try_from(conn.dgram_send_queue_len()).unwrap_or(ssize_t::MAX)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_dgram_send_queue_byte_size(
     conn: *const Connection,
 ) -> ssize_t {
@@ -2132,7 +1942,7 @@ pub extern "C" fn quiche_conn_dgram_send_queue_byte_size(
     ssize_t::try_from(conn.dgram_send_queue_byte_size()).unwrap_or(ssize_t::MAX)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_dgram_send(
     conn: *mut Connection, buf: *const u8, buf_len: size_t,
 ) -> ssize_t {
@@ -2151,7 +1961,7 @@ pub extern "C" fn quiche_conn_dgram_send(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_dgram_recv(
     conn: *mut Connection, out: *mut u8, out_len: size_t,
 ) -> ssize_t {
@@ -2173,7 +1983,7 @@ pub extern "C" fn quiche_conn_dgram_recv(
     ssize_t::try_from(out_len).unwrap_or(ssize_t::MAX)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_dgram_purge_outgoing(
     conn: *mut Connection, f: extern "C" fn(*const u8, size_t) -> bool,
 ) {
@@ -2187,7 +1997,7 @@ pub extern "C" fn quiche_conn_dgram_purge_outgoing(
     });
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_is_dgram_send_queue_full(
     conn: *const Connection,
 ) -> bool {
@@ -2196,7 +2006,7 @@ pub extern "C" fn quiche_conn_is_dgram_send_queue_full(
     conn.is_dgram_send_queue_full()
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_is_dgram_recv_queue_full(
     conn: *const Connection,
 ) -> bool {
@@ -2205,7 +2015,7 @@ pub extern "C" fn quiche_conn_is_dgram_recv_queue_full(
     conn.is_dgram_recv_queue_full()
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_send_ack_eliciting(
     conn: *mut Connection,
 ) -> ssize_t {
@@ -2217,7 +2027,7 @@ pub extern "C" fn quiche_conn_send_ack_eliciting(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_send_ack_eliciting_on_path(
     conn: *mut Connection, local: *const sockaddr, local_len: socklen_t,
     peer: *const sockaddr, peer_len: socklen_t,
@@ -2233,12 +2043,12 @@ pub extern "C" fn quiche_conn_send_ack_eliciting_on_path(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_free(conn: *mut Connection) {
     ffi_free!(conn);
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_peer_streams_left_bidi(
     conn: *const Connection,
 ) -> u64 {
@@ -2247,7 +2057,7 @@ pub extern "C" fn quiche_conn_peer_streams_left_bidi(
     conn.peer_streams_left_bidi()
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_peer_streams_left_uni(
     conn: *const Connection,
 ) -> u64 {
@@ -2256,28 +2066,28 @@ pub extern "C" fn quiche_conn_peer_streams_left_uni(
     conn.peer_streams_left_uni()
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_send_quantum(conn: *const Connection) -> size_t {
     let conn = ffi_ref!(conn, 0);
 
     conn.send_quantum() as size_t
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_active_scids(conn: *const Connection) -> size_t {
     let conn = ffi_ref!(conn, 0);
 
     conn.active_scids() as size_t
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_scids_left(conn: *const Connection) -> size_t {
     let conn = ffi_ref!(conn, 0);
 
     conn.scids_left() as size_t
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_new_scid(
     conn: *mut Connection, scid: *const u8, scid_len: size_t,
     reset_token: *const u8, retire_if_needed: bool, scid_seq: *mut u64,
@@ -2304,7 +2114,7 @@ pub extern "C" fn quiche_conn_new_scid(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_retire_dcid(
     conn: *mut Connection, dcid_seq: u64,
 ) -> c_int {
@@ -2316,21 +2126,21 @@ pub extern "C" fn quiche_conn_retire_dcid(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_available_dcids(conn: *const Connection) -> size_t {
     let conn = ffi_ref!(conn, 0);
 
     conn.available_dcids() as size_t
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_retired_scids(conn: *const Connection) -> size_t {
     let conn = ffi_ref!(conn, 0);
 
     conn.retired_scids() as size_t
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_retired_scid_iter(
     conn: *mut Connection,
 ) -> *mut ConnectionIdIter {
@@ -2343,7 +2153,7 @@ pub extern "C" fn quiche_conn_retired_scid_iter(
     Box::into_raw(Box::new(ConnectionIdIter { cids, index: 0 }))
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_send_quantum_on_path(
     conn: *const Connection, local: *const sockaddr, local_len: socklen_t,
     peer: *const sockaddr, peer_len: socklen_t,
@@ -2356,7 +2166,7 @@ pub extern "C" fn quiche_conn_send_quantum_on_path(
     conn.send_quantum_on_path(local, peer) as size_t
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_paths_iter(
     conn: *const Connection, from: *const sockaddr, from_len: socklen_t,
 ) -> *mut SocketAddrIter {
@@ -2367,7 +2177,7 @@ pub extern "C" fn quiche_conn_paths_iter(
     Box::into_raw(Box::new(conn.paths_iter(addr)))
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_socket_addr_iter_next(
     iter: *mut SocketAddrIter, peer: *mut sockaddr_storage,
     peer_len: *mut socklen_t,
@@ -2386,12 +2196,12 @@ pub extern "C" fn quiche_socket_addr_iter_next(
     false
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_socket_addr_iter_free(iter: *mut SocketAddrIter) {
     ffi_free!(iter);
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_is_path_validated(
     conn: *const Connection, from: *const sockaddr, from_len: socklen_t,
     to: *const sockaddr, to_len: socklen_t,
@@ -2427,7 +2237,7 @@ fn path_operation(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_probe_path(
     conn: *mut Connection, local: *const sockaddr, local_len: socklen_t,
     peer: *const sockaddr, peer_len: socklen_t, seq: *mut u64,
@@ -2441,7 +2251,7 @@ pub extern "C" fn quiche_conn_probe_path(
     )
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_migrate_source(
     conn: *mut Connection, local: *const sockaddr, local_len: socklen_t,
     seq: *mut u64,
@@ -2460,7 +2270,7 @@ pub extern "C" fn quiche_conn_migrate_source(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_migrate(
     conn: *mut Connection, local: *const sockaddr, local_len: socklen_t,
     peer: *const sockaddr, peer_len: socklen_t, seq: *mut u64,
@@ -2474,7 +2284,7 @@ pub extern "C" fn quiche_conn_migrate(
     )
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_conn_path_event_next(
     conn: *mut Connection,
 ) -> *mut PathEvent {
@@ -2484,7 +2294,7 @@ pub extern "C" fn quiche_conn_path_event_next(
         .map_or(ptr::null_mut(), |v| Box::into_raw(Box::new(v)))
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_path_event_type(ev: *const PathEvent) -> c_int {
     let ev = ffi_ref!(ev, -1);
 
@@ -2533,7 +2343,7 @@ fn write_path_addresses<const N: usize>(
     true
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_path_event_new(
     ev: *const PathEvent, local_addr: *mut sockaddr_storage,
     local_addr_len: *mut socklen_t, peer_addr: *mut sockaddr_storage,
@@ -2548,7 +2358,7 @@ pub extern "C" fn quiche_path_event_new(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_path_event_validated(
     ev: *const PathEvent, local_addr: *mut sockaddr_storage,
     local_addr_len: *mut socklen_t, peer_addr: *mut sockaddr_storage,
@@ -2563,7 +2373,7 @@ pub extern "C" fn quiche_path_event_validated(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_path_event_failed_validation(
     ev: *const PathEvent, local_addr: *mut sockaddr_storage,
     local_addr_len: *mut socklen_t, peer_addr: *mut sockaddr_storage,
@@ -2578,7 +2388,7 @@ pub extern "C" fn quiche_path_event_failed_validation(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_path_event_closed(
     ev: *const PathEvent, local_addr: *mut sockaddr_storage,
     local_addr_len: *mut socklen_t, peer_addr: *mut sockaddr_storage,
@@ -2593,7 +2403,7 @@ pub extern "C" fn quiche_path_event_closed(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_path_event_peer_migrated(
     ev: *const PathEvent, local_addr: *mut sockaddr_storage,
     local_addr_len: *mut socklen_t, peer_addr: *mut sockaddr_storage,
@@ -2608,7 +2418,7 @@ pub extern "C" fn quiche_path_event_peer_migrated(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_path_event_reused_source_connection_id(
     ev: *const PathEvent, cid_sequence_number: *mut u64,
     old_local_addr: *mut sockaddr_storage, old_local_addr_len: *mut socklen_t,
@@ -2619,19 +2429,19 @@ pub extern "C" fn quiche_path_event_reused_source_connection_id(
     let ev = ffi_ref!(ev);
     let cid_sequence_number = ffi_out!(cid_sequence_number);
 
-    if let PathEvent::ReusedSourceConnectionId(id, old, new) = ev {
-        if write_path_addresses([
+    if let PathEvent::ReusedSourceConnectionId(id, old, new) = ev &&
+        write_path_addresses([
             (&old.0, old_local_addr, old_local_addr_len),
             (&old.1, old_peer_addr, old_peer_addr_len),
             (&new.0, local_addr, local_addr_len),
             (&new.1, peer_addr, peer_addr_len),
-        ]) {
-            cid_sequence_number.write(*id);
-        }
+        ])
+    {
+        cid_sequence_number.write(*id);
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_path_event_pmtu_updated(
     ev: *const PathEvent, local_addr: *mut sockaddr_storage,
     local_addr_len: *mut socklen_t, peer_addr: *mut sockaddr_storage,
@@ -2643,23 +2453,22 @@ pub extern "C" fn quiche_path_event_pmtu_updated(
         local,
         peer,
         pmtu: value,
-    } = ev
-    {
-        if write_path_addresses([
+    } = ev &&
+        write_path_addresses([
             (local, local_addr, local_addr_len),
             (peer, peer_addr, peer_addr_len),
-        ]) {
-            pmtu.write(*value);
-        }
+        ])
+    {
+        pmtu.write(*value);
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_path_event_free(ev: *mut PathEvent) {
     ffi_free!(ev);
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_put_varint(
     buf: *mut u8, buf_len: size_t, val: u64,
 ) -> c_int {
@@ -2675,7 +2484,7 @@ pub extern "C" fn quiche_put_varint(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_get_varint(
     buf: *const u8, buf_len: size_t, val: *mut u64,
 ) -> ssize_t {
@@ -2902,8 +2711,8 @@ fn std_time_to_c(_time: &Instant, out: &mut timespec) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_utils;
     use crate::PROTOCOL_VERSION;
+    use crate::test_utils;
     #[cfg(not(any(
         target_os = "macos",
         target_os = "ios",
@@ -2975,37 +2784,39 @@ mod tests {
         target_os = "windows"
     )))]
     #[test]
-    fn ffi_monotonic_conversion_rejects_invalid_or_unrepresentable_times(
-    ) -> TestResult {
+    fn ffi_monotonic_conversion_rejects_invalid_or_unrepresentable_times()
+    -> TestResult {
         let anchor = Instant::now();
         let ts = |seconds, nanos| timespec {
             tv_sec: seconds,
             tv_nsec: nanos,
         };
         assert!(monotonic_deadline_timespec(anchor, anchor, ts(2, -1)).is_none());
-        assert!(monotonic_deadline_timespec(
-            anchor,
-            anchor,
-            ts(2, 1_000_000_000)
-        )
-        .is_none());
+        assert!(
+            monotonic_deadline_timespec(anchor, anchor, ts(2, 1_000_000_000))
+                .is_none()
+        );
         assert!(monotonic_deadline_timespec(anchor, anchor, ts(-1, 0)).is_none());
-        assert!(monotonic_deadline_timespec(
-            anchor
-                .checked_sub(Duration::from_secs(2))
-                .ok_or("monotonic clock underflow")?,
-            anchor,
-            ts(1, 0)
-        )
-        .is_none());
+        assert!(
+            monotonic_deadline_timespec(
+                anchor
+                    .checked_sub(Duration::from_secs(2))
+                    .ok_or("monotonic clock underflow")?,
+                anchor,
+                ts(1, 0)
+            )
+            .is_none()
+        );
 
         let too_large = anchor + Duration::from_secs(2);
-        assert!(monotonic_deadline_timespec(
-            too_large,
-            anchor,
-            ts(libc::time_t::MAX, 999_999_999)
-        )
-        .is_none());
+        assert!(
+            monotonic_deadline_timespec(
+                too_large,
+                anchor,
+                ts(libc::time_t::MAX, 999_999_999)
+            )
+            .is_none()
+        );
         Ok(())
     }
 
@@ -3042,8 +2853,54 @@ mod tests {
     }
 
     #[test]
-    fn peer_transport_params_write_full_width_into_uninitialized_storage(
-    ) -> TestResult {
+    fn c_configuration_setters_are_negotiated_by_the_peer() -> TestResult {
+        let mut config = test_utils::Pipe::default_config("cubic")?;
+        let ptr = &raw mut config;
+        quiche_config_discover_pmtu(ptr, false);
+        quiche_config_set_max_recv_udp_payload_size(ptr, 1400);
+        quiche_config_set_max_send_udp_payload_size(ptr, 1300);
+        quiche_config_set_initial_max_data(ptr, 12000);
+        quiche_config_set_initial_max_stream_data_bidi_local(ptr, 2400);
+        quiche_config_set_initial_max_stream_data_bidi_remote(ptr, 3600);
+        quiche_config_set_initial_max_stream_data_uni(ptr, 4800);
+        quiche_config_set_initial_max_streams_bidi(ptr, 5);
+        quiche_config_set_initial_max_streams_uni(ptr, 7);
+        quiche_config_set_ack_delay_exponent(ptr, 4);
+        quiche_config_set_max_ack_delay(ptr, 30);
+        quiche_config_set_active_connection_id_limit(ptr, 4);
+        quiche_config_set_disable_active_migration(ptr, true);
+        // Null configuration pointers are no-ops for these void APIs.
+        quiche_config_set_initial_max_data(ptr::null_mut(), 999);
+        quiche_config_log_keys(ptr::null_mut());
+        quiche_config_enable_dgram(ptr::null_mut(), true, 1, 1);
+
+        let mut pipe = test_utils::Pipe::with_config(&mut config)?;
+        pipe.handshake()?;
+        let mut peer = MaybeUninit::<TransportParams>::uninit();
+        assert!(quiche_conn_peer_transport_params(
+            &raw const pipe.client,
+            peer.as_mut_ptr()
+        ));
+        // SAFETY: the successful C API call initialized the structure.
+        let peer = unsafe { peer.assume_init() };
+        assert_eq!(peer.max_udp_payload_size, 1400);
+        assert_eq!(pipe.client.max_send_udp_payload_size(), 1300);
+        assert_eq!(peer.initial_max_data, 12000);
+        assert_eq!(peer.initial_max_stream_data_bidi_local, 2400);
+        assert_eq!(peer.initial_max_stream_data_bidi_remote, 3600);
+        assert_eq!(peer.initial_max_stream_data_uni, 4800);
+        assert_eq!(peer.initial_max_streams_bidi, 5);
+        assert_eq!(peer.initial_max_streams_uni, 7);
+        assert_eq!(peer.ack_delay_exponent, 4);
+        assert_eq!(peer.max_ack_delay, 30);
+        assert_eq!(peer.active_conn_id_limit, 4);
+        assert!(peer.disable_active_migration);
+        Ok(())
+    }
+
+    #[test]
+    fn peer_transport_params_write_full_width_into_uninitialized_storage()
+    -> TestResult {
         let mut config = test_utils::Pipe::default_config("cubic")?;
         config.local_transport_params.max_datagram_frame_size =
             Some(octets::MAX_VAR_INT);
@@ -3765,8 +3622,8 @@ mod tests {
     }
 
     #[test]
-    fn optional_path_addresses_require_consistent_pointer_and_length(
-    ) -> TestResult {
+    fn optional_path_addresses_require_consistent_pointer_and_length()
+    -> TestResult {
         let address: SocketAddr = "127.0.0.1:443".parse()?;
         let (storage, len) = std_addr_to_c(&address);
         let raw = (&raw const storage).cast::<sockaddr>();
@@ -3908,8 +3765,8 @@ mod tests {
     }
 
     #[test]
-    fn connection_id_outputs_borrow_live_storage_and_iterators_own_snapshots(
-    ) -> TestResult {
+    fn connection_id_outputs_borrow_live_storage_and_iterators_own_snapshots()
+    -> TestResult {
         let pipe = test_utils::Pipe::new("cubic")?;
         let conn = &pipe.client;
         let mut ptr = ptr::null();
@@ -4089,13 +3946,13 @@ mod tests {
         let addr = ptr::NonNull::<sockaddr>::dangling().as_ptr();
         let misaligned_addr = addr.with_addr(addr.addr() + 1);
         // SAFETY: the misaligned sockaddr is rejected before reading memory.
-        assert!(unsafe {
+        let result = unsafe {
             optional_std_addr_from_c(
                 misaligned_addr,
                 socklen_t::try_from(size_of::<sockaddr>())?,
             )
-        }
-        .is_err());
+        };
+        assert!(result.is_err());
         Ok(())
     }
 
@@ -4172,7 +4029,7 @@ mod tests {
     }
 
     #[cfg(not(windows))]
-    extern "C" {
+    unsafe extern "C" {
         fn inet_ntop(
             af: c_int, src: *const c_void, dst: *mut c_char, size: socklen_t,
         ) -> *mut c_char;
@@ -4182,9 +4039,9 @@ mod tests {
 #[cfg(test)]
 mod foreign_ownership_tests {
     use super::*;
+    use crate::PROTOCOL_VERSION;
     #[cfg(unix)]
     use crate::test_utils;
-    use crate::PROTOCOL_VERSION;
 
     #[test]
     fn null_log_callback_is_rejected() {
@@ -4205,8 +4062,8 @@ mod foreign_ownership_tests {
 
     #[cfg(unix)]
     #[test]
-    fn keylog_descriptor_ownership_is_transferred_only_on_acceptance(
-    ) -> std::result::Result<(), Box<dyn std::error::Error>> {
+    fn keylog_descriptor_ownership_is_transferred_only_on_acceptance()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
         use std::os::fd::AsRawFd;
         use std::os::fd::IntoRawFd;
 

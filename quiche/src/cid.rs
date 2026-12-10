@@ -24,9 +24,9 @@
 // NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 // SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-use crate::crypto;
 use crate::Error;
 use crate::Result;
+use crate::crypto;
 
 use crate::frame;
 
@@ -464,12 +464,12 @@ impl ConnectionIdentifiers {
             return Err(Error::InvalidFrame);
         }
 
-        if let Some(e) = self.dcids.iter().find(|e| e.cid == cid || e.seq == seq)
+        if let Some(e) = self.dcids.iter().find(|e| e.cid == cid || e.seq == seq) &&
+            (e.cid != cid ||
+                e.seq != seq ||
+                e.reset_token != Some(reset_token))
         {
-            if e.cid != cid || e.seq != seq || e.reset_token != Some(reset_token)
-            {
-                return Err(Error::InvalidFrame);
-            }
+            return Err(Error::InvalidFrame);
         }
 
         // IDs older than the highest previously observed retirement point
@@ -865,8 +865,8 @@ mod tests {
     use crate::test_utils::create_cid_and_reset_token;
 
     #[test]
-    fn matches_initial_and_rotated_stateless_reset_tokens_until_retirement(
-    ) -> std::result::Result<(), Box<dyn std::error::Error>> {
+    fn matches_initial_and_rotated_stateless_reset_tokens_until_retirement()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
         let mut ids = ConnectionIdentifiers::new(
             4,
             &ConnectionId::from_ref(b"source"),
@@ -885,7 +885,9 @@ mod tests {
             assert!(ids.matches_reset_token(&token.to_be_bytes(), None));
         }
         assert!(!ids.matches_reset_token(&[0x44; 16], None));
-        assert!(!ids.matches_reset_token(&rotated_token.to_be_bytes()[1..], None));
+        assert!(
+            !ids.matches_reset_token(&rotated_token.to_be_bytes()[1..], None)
+        );
 
         // Retirement removes the token from the set of valid live tokens.
         assert_eq!(ids.retire_dcid(1), Ok(None));
@@ -910,8 +912,8 @@ mod tests {
     }
 
     #[test]
-    fn late_transport_parameter_token_only_matches_live_initial_dcid(
-    ) -> std::result::Result<(), Box<dyn std::error::Error>> {
+    fn late_transport_parameter_token_only_matches_live_initial_dcid()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
         let mut ids = ConnectionIdentifiers::new(
             3,
             &ConnectionId::from_ref(b"source"),
@@ -932,8 +934,8 @@ mod tests {
     }
 
     #[test]
-    fn repeated_destination_id_advances_retirement_without_replacing_path(
-    ) -> std::result::Result<(), Box<dyn std::error::Error>> {
+    fn repeated_destination_id_advances_retirement_without_replacing_path()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
         let mut ids =
             ConnectionIdentifiers::new(3, &ConnectionId::from_ref(b"s"), 0, None);
         ids.set_initial_dcid(vec![10].into(), None, Some(0));
@@ -1012,8 +1014,8 @@ mod tests {
     }
 
     #[test]
-    fn full_retirement_queue_is_idempotent_and_preserves_unretired_id(
-    ) -> std::result::Result<(), Box<dyn std::error::Error>> {
+    fn full_retirement_queue_is_idempotent_and_preserves_unretired_id()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
         let mut ids =
             ConnectionIdentifiers::new(2, &ConnectionId::from_ref(b"s"), 0, None);
         ids.set_initial_dcid(vec![10].into(), None, Some(0));
@@ -1290,9 +1292,10 @@ mod tests {
         let seq_nums = [5, 3, 2, 19, 8];
         for &seq in &seq_nums {
             let (dcid, rt) = create_cid_and_reset_token(16);
-            assert!(ids
-                .new_dcid(dcid, seq, rt, 1, &mut retired_path_ids)
-                .is_ok());
+            assert!(
+                ids.new_dcid(dcid, seq, rt, 1, &mut retired_path_ids)
+                    .is_ok()
+            );
         }
         assert_eq!(ids.dcids.len(), 5);
 

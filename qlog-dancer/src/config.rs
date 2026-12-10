@@ -31,12 +31,12 @@ use clap::ArgAction;
 use clap::Command;
 use clap::ValueEnum;
 
-use crate::plots::colors::PlotColors;
+use crate::SerializationFormat;
+use crate::plots::ClampParams;
 use crate::plots::colors::DARK_MODE;
 use crate::plots::colors::LIGHT_MODE;
+use crate::plots::colors::PlotColors;
 use crate::plots::stream_sparks::SparkPlotsParams;
-use crate::plots::ClampParams;
-use crate::SerializationFormat;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ChartKind {
@@ -467,15 +467,10 @@ mod tests {
             let input = ["qlog-dancer", "trace.qlog", flag, value];
             assert!(parse(&input).is_err(), "{flag}={value} must be rejected");
         }
-        assert!(parse(&[
-            "qlog-dancer",
-            "trace.qlog",
-            "--start",
-            "4",
-            "--end",
-            "2"
-        ])
-        .is_err());
+        assert!(
+            parse(&["qlog-dancer", "trace.qlog", "--start", "4", "--end", "2"])
+                .is_err()
+        );
         assert!(parse(&["qlog-dancer", "/"]).is_err());
     }
 

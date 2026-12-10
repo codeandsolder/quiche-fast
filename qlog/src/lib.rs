@@ -395,8 +395,8 @@
 
 use std::time::SystemTime;
 
-use crate::events::quic::PacketHeader;
 use crate::events::Event;
+use crate::events::quic::PacketHeader;
 
 use serde::Deserialize;
 use serde::Serialize;
@@ -724,8 +724,8 @@ mod tests {
         clippy::duration_suboptimal_units,
         reason = "The fixture is an explicit Unix timestamp in seconds; converting it to minutes would obscure the test value"
     )]
-    fn reference_time_new_monotonic_serialization(
-    ) -> std::result::Result<(), Box<dyn std::error::Error>> {
+    fn reference_time_new_monotonic_serialization()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
         // 2024-01-15T10:30:00Z = 1705314600 seconds after UNIX epoch
         let t = UNIX_EPOCH + Duration::from_secs(1_705_314_600);
         let rt = ReferenceTime::new_monotonic(Some(t));

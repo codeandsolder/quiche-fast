@@ -65,7 +65,7 @@ impl AddrValidationTokenManager {
         Ok(Self { sign_key })
     }
 
-    pub(super) fn gen(
+    pub(super) fn generate(
         &self, original_dcid: &[u8], client_addr: SocketAddr,
     ) -> io::Result<Vec<u8>> {
         if original_dcid.len() > MAX_CONN_ID_LEN {
@@ -119,8 +119,8 @@ mod tests {
     use std::net::SocketAddr;
 
     #[test]
-    fn round_trip_all_cid_lengths_and_address_families(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn round_trip_all_cid_lengths_and_address_families()
+    -> Result<(), Box<dyn std::error::Error>> {
         let manager = AddrValidationTokenManager::new()?;
         for (address, expected_binding) in [
             ("127.0.0.1:1337", &[4, 127, 0, 0, 1][..]),
@@ -132,7 +132,7 @@ mod tests {
             let address: SocketAddr = address.parse()?;
             for length in 0..=MAX_CONN_ID_LEN {
                 let dcid = vec![42; length];
-                let token = manager.gen(&dcid, address)?;
+                let token = manager.generate(&dcid, address)?;
                 assert_ne!(token[..HMAC_TAG_LEN], [0; HMAC_TAG_LEN]);
                 assert_eq!(
                     &token[HMAC_TAG_LEN..HMAC_TAG_LEN + expected_binding.len()],
@@ -151,57 +151,72 @@ mod tests {
                     ConnectionId::from_ref(&dcid)
                 );
             }
-            assert!(manager.gen(&[0; MAX_CONN_ID_LEN + 1], address).is_err());
+            assert!(
+                manager
+                    .generate(&[0; MAX_CONN_ID_LEN + 1], address)
+                    .is_err()
+            );
         }
         Ok(())
     }
 
     #[test]
-    fn reject_truncated_and_tampered_tokens(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn reject_truncated_and_tampered_tokens()
+    -> Result<(), Box<dyn std::error::Error>> {
         let manager = AddrValidationTokenManager::new()?;
         for address in ["127.0.0.1:1337", "[::1]:1338"] {
             let address: SocketAddr = address.parse()?;
-            let token = manager.gen(b"example", address)?;
+            let token = manager.generate(b"example", address)?;
             for end in 0..token.len() {
-                assert!(manager
-                    .validate_and_extract_original_dcid(&token[..end], address)
-                    .is_err());
+                assert!(
+                    manager
+                        .validate_and_extract_original_dcid(
+                            &token[..end],
+                            address
+                        )
+                        .is_err()
+                );
             }
             for index in 0..token.len() {
                 let mut tampered = token.clone();
                 tampered[index] ^= 1;
-                assert!(manager
-                    .validate_and_extract_original_dcid(&tampered, address)
-                    .is_err());
+                assert!(
+                    manager
+                        .validate_and_extract_original_dcid(&tampered, address)
+                        .is_err()
+                );
             }
             let other = AddrValidationTokenManager::new()?;
-            assert!(other
-                .validate_and_extract_original_dcid(&token, address)
-                .is_err());
+            assert!(
+                other
+                    .validate_and_extract_original_dcid(&token, address)
+                    .is_err()
+            );
         }
         Ok(())
     }
 
     #[test]
-    fn valid_mac_cannot_authorize_oversized_connection_id(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn valid_mac_cannot_authorize_oversized_connection_id()
+    -> Result<(), Box<dyn std::error::Error>> {
         let manager = AddrValidationTokenManager::new()?;
         let address = "127.0.0.1:1337".parse()?;
-        let mut token = manager.gen(&[42; MAX_CONN_ID_LEN], address)?;
+        let mut token = manager.generate(&[42; MAX_CONN_ID_LEN], address)?;
         token.push(42);
         let tag =
             btls::hash::hmac_sha256(&manager.sign_key, &token[HMAC_TAG_LEN..])?;
         token[..HMAC_TAG_LEN].copy_from_slice(&tag);
-        assert!(manager
-            .validate_and_extract_original_dcid(&token, address)
-            .is_err());
+        assert!(
+            manager
+                .validate_and_extract_original_dcid(&token, address)
+                .is_err()
+        );
         Ok(())
     }
 
     #[test]
-    fn reject_wrong_address_and_cross_family_prefix_collisions(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn reject_wrong_address_and_cross_family_prefix_collisions()
+    -> Result<(), Box<dyn std::error::Error>> {
         let manager = AddrValidationTokenManager::new()?;
         for (source, wrong) in [
             ("127.0.0.1:1337", "127.0.0.2:1337"),
@@ -211,10 +226,12 @@ mod tests {
         ] {
             let source = source.parse()?;
             let wrong = wrong.parse()?;
-            let token = manager.gen(b"example", source)?;
-            assert!(manager
-                .validate_and_extract_original_dcid(&token, wrong)
-                .is_err());
+            let token = manager.generate(b"example", source)?;
+            assert!(
+                manager
+                    .validate_and_extract_original_dcid(&token, wrong)
+                    .is_err()
+            );
         }
         Ok(())
     }

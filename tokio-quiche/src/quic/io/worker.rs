@@ -39,19 +39,20 @@ use super::connection_stage::ConnectionStage;
 use super::connection_stage::ConnectionStageContext;
 use super::connection_stage::Handshake;
 use super::connection_stage::RunningApplication;
-use super::gso::recoverable_send_error;
-use super::gso::send_packets_before;
-#[cfg(not(feature = "gcongestion"))]
-use super::gso::tune_max_send_size;
 use super::gso::PacketSend;
 use super::gso::SendOutcome;
 use super::gso::UDP_MAX_GSO_PACKET_SIZE;
 use super::gso::UDP_MAX_SEGMENT_COUNT;
+use super::gso::recoverable_send_error;
+use super::gso::send_packets_before;
+use super::gso::tune_max_send_size;
 use super::utilization_estimator::BandwidthReporter;
 
-use crate::metrics::labels;
+use crate::QuicResult;
 use crate::metrics::Metrics;
-use crate::quic::connection::replace_shared_stats;
+use crate::metrics::labels;
+use crate::quic::DscpHandle;
+use crate::quic::QuicheConnection;
 use crate::quic::connection::ApplicationOverQuic;
 use crate::quic::connection::HandshakeError;
 use crate::quic::connection::HandshakeInfo;
@@ -59,12 +60,10 @@ use crate::quic::connection::Incoming;
 use crate::quic::connection::QuicConnectionStats;
 use crate::quic::connection::RouteLease;
 use crate::quic::connection::SharedConnectionIdGenerator;
+use crate::quic::connection::replace_shared_stats;
 use crate::quic::hooks::ConnectionHook;
-use crate::quic::DscpHandle;
-use crate::quic::QuicheConnection;
 use crate::socket::SocketCapabilities;
 use crate::socket::SocketCapability;
-use crate::QuicResult;
 
 use btls::ssl::SslRef;
 use datagram_socket::DatagramSocketSend;
@@ -646,14 +645,14 @@ where
 
     #[cfg(feature = "perf-quic-listener-metrics")]
     fn measure_complete_handshake_time(&mut self) {
-        if let Some(init_rx_time) = self.init_rx_time.take() {
-            if let Ok(delta) = init_rx_time.elapsed() {
-                self.metrics
-                    .handshake_time_seconds(
-                        labels::QuicHandshakeStage::HandshakeResponse,
-                    )
-                    .observe(u64::try_from(delta.as_nanos()).unwrap_or(u64::MAX));
-            }
+        if let Some(init_rx_time) = self.init_rx_time.take() &&
+            let Ok(delta) = init_rx_time.elapsed()
+        {
+            self.metrics
+                .handshake_time_seconds(
+                    labels::QuicHandshakeStage::HandshakeResponse,
+                )
+                .observe(u64::try_from(delta.as_nanos()).unwrap_or(u64::MAX));
         }
     }
 
@@ -804,18 +803,13 @@ where
         if self.write_state.num_pkts >= UDP_MAX_SEGMENT_COUNT {
             return true;
         }
-        #[cfg(not(feature = "gcongestion"))]
-        if !gcongestion_enabled {
-            return self.write_state.bytes_written >=
+        !gcongestion_enabled &&
+            self.write_state.bytes_written >=
                 tune_max_send_size(
                     segment_size,
                     qconn.send_quantum(),
                     capacity,
-                );
-        }
-        #[cfg(feature = "gcongestion")]
-        let _ = (qconn, segment_size, capacity, gcongestion_enabled);
-        false
+                )
     }
 
     fn defer_legacy_pacing(
@@ -862,19 +856,11 @@ where
         Some((from, to))
     }
 
-    #[cfg(not(feature = "gcongestion"))]
     const fn pacing_enabled(&self, qconn: &QuicheConnection) -> bool {
         self.cfg
             .socket_capabilities
             .contains(SocketCapability::TransmitTime) &&
-            qconn.pacing_enabled()
-    }
-
-    #[cfg(feature = "gcongestion")]
-    fn pacing_enabled(&self, _qconn: &QuicheConnection) -> bool {
-        self.cfg
-            .socket_capabilities
-            .contains(SocketCapability::TransmitTime)
+            (cfg!(feature = "gcongestion") || qconn.pacing_enabled())
     }
 
     fn write_packet_to_buffer(
@@ -1014,13 +1000,13 @@ where
     }
 
     fn record_handshake_completion(&mut self, qconn: &QuicheConnection) {
-        if qconn.is_established() {
-            if let Some(duration) = self.handshake_info.complete() {
-                self.audit_log_stats
-                    .set_transport_handshake_duration(duration);
-                if let Some(cid) = self.cfg.pending_cid.take() {
-                    self.route_lease.retire(cid);
-                }
+        if qconn.is_established() &&
+            let Some(duration) = self.handshake_info.complete()
+        {
+            self.audit_log_stats
+                .set_transport_handshake_duration(duration);
+            if let Some(cid) = self.cfg.pending_cid.take() {
+                self.route_lease.retire(cid);
             }
         }
     }

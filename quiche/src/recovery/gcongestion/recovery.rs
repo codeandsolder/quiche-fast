@@ -1,8 +1,8 @@
-use crate::packet;
-use crate::recovery::OnLossDetectionTimeoutOutcome;
-use crate::recovery::INITIAL_TIME_THRESHOLD_OVERHEAD;
-use crate::recovery::TIME_THRESHOLD_OVERHEAD_MULTIPLIER;
 use crate::Result;
+use crate::packet;
+use crate::recovery::INITIAL_TIME_THRESHOLD_OVERHEAD;
+use crate::recovery::OnLossDetectionTimeoutOutcome;
+use crate::recovery::TIME_THRESHOLD_OVERHEAD_MULTIPLIER;
 
 use std::collections::VecDeque;
 use std::time::Duration;
@@ -19,17 +19,17 @@ use crate::recovery::QlogMetrics;
 use crate::frame;
 use crate::recovery::pending_lost_frames::PendingLostFrames;
 
-use crate::recovery::bytes_in_flight::BytesInFlight;
-use crate::recovery::gcongestion::Bandwidth;
-use crate::recovery::recovery_deadline;
-use crate::recovery::rtt::RttStats;
-use crate::recovery::spurious_packet_threshold;
-use crate::recovery::validate_ack_ranges;
 use crate::recovery::CongestionControlAlgorithm;
 use crate::recovery::EpochTiming;
 use crate::recovery::HandshakeStatus;
+use crate::recovery::INITIAL_PACKET_THRESHOLD;
+use crate::recovery::INITIAL_TIME_THRESHOLD;
 use crate::recovery::LossDetectionTimer;
+use crate::recovery::MAX_OUTSTANDING_NON_ACK_ELICITING;
+use crate::recovery::MAX_PACKET_THRESHOLD;
+use crate::recovery::MAX_PTO_PROBES_COUNT;
 use crate::recovery::OnAckReceivedOutcome;
+use crate::recovery::PACKET_REORDER_TIME_THRESHOLD;
 use crate::recovery::PacketFlight;
 use crate::recovery::RangeSet;
 use crate::recovery::RecoveryConfig;
@@ -39,17 +39,17 @@ use crate::recovery::RecoveryStats;
 use crate::recovery::ReleaseDecision;
 use crate::recovery::Sent;
 use crate::recovery::StartupExit;
-use crate::recovery::INITIAL_PACKET_THRESHOLD;
-use crate::recovery::INITIAL_TIME_THRESHOLD;
-use crate::recovery::MAX_OUTSTANDING_NON_ACK_ELICITING;
-use crate::recovery::MAX_PACKET_THRESHOLD;
-use crate::recovery::MAX_PTO_PROBES_COUNT;
-use crate::recovery::PACKET_REORDER_TIME_THRESHOLD;
+use crate::recovery::bytes_in_flight::BytesInFlight;
+use crate::recovery::gcongestion::Bandwidth;
+use crate::recovery::recovery_deadline;
+use crate::recovery::rtt::RttStats;
+use crate::recovery::spurious_packet_threshold;
+use crate::recovery::validate_ack_ranges;
 
-use super::bbr2::BBRv2;
-use super::pacer::Pacer;
 use super::Acked;
 use super::Lost;
+use super::bbr2::BBRv2;
+use super::pacer::Pacer;
 
 // Congestion Control
 const MAX_WINDOW_PACKETS: usize = 20_000;
@@ -1229,8 +1229,8 @@ mod tests {
     }
 
     #[test]
-    fn relaxed_loss_threshold(
-    ) -> std::result::Result<(), Box<dyn std::error::Error>> {
+    fn relaxed_loss_threshold()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
         // The max time threshold when operating in relaxed loss mode.
         const MAX_TIME_THRESHOLD: f64 = 2.0;
 
@@ -1275,8 +1275,8 @@ mod tests {
     }
 
     #[test]
-    fn test_high_pto_count_no_panic(
-    ) -> std::result::Result<(), Box<dyn std::error::Error>> {
+    fn test_high_pto_count_no_panic()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
         let mut config = Config::new(crate::PROTOCOL_VERSION)?;
         config.set_cc_algorithm(CongestionControlAlgorithm::Bbr2Gcongestion);
         let recovery_config = config.recovery;

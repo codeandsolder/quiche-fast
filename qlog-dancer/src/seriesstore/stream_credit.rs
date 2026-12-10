@@ -29,11 +29,11 @@ use std::collections::BTreeSet;
 
 use super::SeriesBuildError;
 use super::SeriesResult;
+use crate::QlogPointu64;
 use crate::push_interp;
 use crate::trackers::QuicStreamTracker;
 use crate::trackers::StreamHistory;
 use crate::trackers::StreamMaxTracker;
-use crate::QlogPointu64;
 
 /// Known initial limits and subsequent grants for transport directions with
 /// actual STREAM, `RESET_STREAM` or `MAX_STREAM_DATA` evidence. These are
@@ -55,10 +55,10 @@ fn credit_observations(
             (first.min(time), last.max(time))
         }))
     });
-    if let (Some((first, _)), Some(initial)) = (bounds, initial) {
-        if points.first().is_none_or(|point| first < point.0) {
-            points.insert(0, (first, initial));
-        }
+    if let (Some((first, _)), Some(initial)) = (bounds, initial) &&
+        points.first().is_none_or(|point| first < point.0)
+    {
+        points.insert(0, (first, initial));
     }
     let mut maximum = initial.unwrap_or_default();
     for (_, limit) in &mut points {
@@ -66,11 +66,10 @@ fn credit_observations(
         *limit = maximum;
     }
     if let (Some((_, end)), Some(&(last_time, last_limit))) =
-        (bounds, points.last())
+        (bounds, points.last()) &&
+        end > last_time
     {
-        if end > last_time {
-            points.push((end, last_limit));
-        }
+        points.push((end, last_limit));
     }
     points
 }

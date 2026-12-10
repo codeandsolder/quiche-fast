@@ -43,8 +43,8 @@ use std::rc::Rc;
 use std::cell::RefCell;
 
 mod response;
-use response::resource;
 use response::ResponseBody;
+use response::resource;
 
 use quiche::h3::NameValue;
 use quiche::h3::Priority;
@@ -187,8 +187,8 @@ pub fn hdrs_to_strings(hdrs: &[quiche::h3::Header]) -> Vec<(String, String)> {
 ///
 /// # Errors
 /// Returns an error if the random source cannot supply bytes.
-pub fn generate_cid_and_reset_token(
-) -> Result<(quiche::ConnectionId<'static>, u128), btls::error::ErrorStack> {
+pub fn generate_cid_and_reset_token()
+-> Result<(quiche::ConnectionId<'static>, u128), btls::error::ErrorStack> {
     let mut scid = [0; quiche::MAX_CONN_ID_LEN];
     btls::rand::rand_bytes(&mut scid)?;
     let scid = scid.to_vec().into();
@@ -370,7 +370,7 @@ pub trait HttpConn {
 
 pub fn writable_response_streams(
     conn: &quiche::Connection,
-) -> impl Iterator<Item = u64> {
+) -> impl Iterator<Item = u64> + use<> {
     conn.writable().filter(|id| id % 4 == 0)
 }
 
@@ -1175,8 +1175,8 @@ impl HttpConn for Http3Conn {
                                 Err(quiche::h3::Error::Done) => break,
                                 Err(error) =>
                                     return Err(format!(
-                                    "receive response on {stream_id}: {error}"
-                                )),
+                                        "receive response on {stream_id}: {error}"
+                                    )),
                             };
                         let len = read.min(
                             req.response_body_max
@@ -1284,7 +1284,10 @@ impl HttpConn for Http3Conn {
                     prioritized_element_id,
                     quiche::h3::Event::PriorityUpdate,
                 )) => {
-                    info!("{} PRIORITY_UPDATE triggered for {prioritized_element_id}", conn.trace_id());
+                    info!(
+                        "{} PRIORITY_UPDATE triggered for {prioritized_element_id}",
+                        conn.trace_id()
+                    );
                 },
 
                 Ok((goaway_id, quiche::h3::Event::GoAway)) => {
@@ -1357,20 +1360,20 @@ impl HttpConn for Http3Conn {
 
 #[cfg(test)]
 mod input_output_tests {
+    use super::H3_MESSAGE_ERROR;
+    use super::Http3Conn;
+    use super::Http3Request;
     use super::h3_datagram;
     use super::priority_field_value_from_query_string;
     use super::priority_from_query_string;
     use super::response_json;
-    use super::Http3Conn;
-    use super::Http3Request;
-    use super::H3_MESSAGE_ERROR;
     use quiche::h3::Header;
     use quiche::h3::NameValue;
     use quiche::h3::Priority;
 
     #[test]
-    fn json_report_escapes_all_strings_and_preserves_payload(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn json_report_escapes_all_strings_and_preserves_payload()
+    -> Result<(), Box<dyn std::error::Error>> {
         let req = Http3Request {
             url: url::Url::parse("https://example.org/")?,
             cardinal: 1,
@@ -1426,8 +1429,8 @@ mod input_output_tests {
     }
 
     #[test]
-    fn request_header_errors_are_returned_and_host_fallback_works(
-    ) -> Result<(), String> {
+    fn request_header_errors_are_returned_and_host_fallback_works()
+    -> Result<(), String> {
         let valid = vec![
             Header::new(b":method", b"GET"),
             Header::new(b":scheme", b"https"),
@@ -1441,13 +1444,14 @@ mod input_output_tests {
             |header| header.name() == b":status" && header.value() == b"200"
         ));
         let mut received = Vec::new();
-        assert!(body
-            .send(|bytes, fin| {
+        assert!(
+            body.send(|bytes, fin| {
                 assert!(fin);
                 received.extend_from_slice(bytes);
                 Ok(bytes.len())
             })
-            .map_err(|error| error.to_string())?);
+            .map_err(|error| error.to_string())?
+        );
         assert_eq!(received, [0x57; 3]);
         for invalid in [
             Header::new(b":path", b"/duplicate"),
@@ -1491,8 +1495,8 @@ mod lifecycle_tests {
     use quiche::h3::NameValue;
 
     #[test]
-    fn request_headers_exclude_fragment_and_validate_names(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn request_headers_exclude_fragment_and_validate_names()
+    -> Result<(), Box<dyn std::error::Error>> {
         let url = url::Url::parse("https://[::1]:8443/a?q=1#local")?;
         let mut args = ClientArgs {
             req_headers: vec!["X-Test: a:b".to_owned(), "empty:".to_owned()],
@@ -1507,9 +1511,11 @@ mod lifecycle_tests {
             (b"empty", b""),
             (b"content-length", b"0"),
         ] {
-            assert!(headers
-                .iter()
-                .any(|header| header.name() == name && header.value() == value));
+            assert!(
+                headers.iter().any(
+                    |header| header.name() == name && header.value() == value
+                )
+            );
         }
         for invalid in [
             "missing-colon",
@@ -1524,8 +1530,8 @@ mod lifecycle_tests {
     }
 
     #[test]
-    fn response_output_is_fallible_and_flushes_binary_content(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn response_output_is_fallible_and_flushes_binary_content()
+    -> Result<(), Box<dyn std::error::Error>> {
         let directory = tempfile::tempdir()?;
         let url = url::Url::parse("https://example.org/")?;
         let directory_name =

@@ -27,8 +27,8 @@
 use std::fmt::Display;
 use std::mem::MaybeUninit;
 
-use bytes::buf::UninitSlice;
 use bytes::BufMut;
+use bytes::buf::UninitSlice;
 
 use crate::frame::FrameSink;
 
@@ -38,9 +38,9 @@ use std::ops::RangeInclusive;
 
 use std::time::Instant;
 
+use crate::DEFAULT_INITIAL_CONGESTION_WINDOW_PACKETS;
 use crate::Error;
 use crate::Result;
-use crate::DEFAULT_INITIAL_CONGESTION_WINDOW_PACKETS;
 
 use crate::crypto;
 use crate::rand;
@@ -1437,8 +1437,8 @@ impl PktNumWindow {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_utils;
     use crate::DEFAULT_SEND_UDP_PAYLOAD_SIZE;
+    use crate::test_utils;
 
     type TestResult = std::result::Result<(), Box<dyn std::error::Error>>;
 
@@ -1974,8 +1974,8 @@ mod tests {
     }
 
     #[test]
-    fn packet_number_width_uses_full_no_ack_value_and_half_window_bound(
-    ) -> TestResult {
+    fn packet_number_width_uses_full_no_ack_value_and_half_window_bound()
+    -> TestResult {
         for (pn, len) in [
             (0, 2),
             (u64::from(u16::MAX), 2),
@@ -2212,9 +2212,11 @@ mod tests {
 
         let payload = payload.as_ref();
         assert_eq!(&payload[..expected_frames.len()], expected_frames);
-        assert!(payload[expected_frames.len()..]
-            .iter()
-            .all(|byte| *byte == 0));
+        assert!(
+            payload[expected_frames.len()..]
+                .iter()
+                .all(|byte| *byte == 0)
+        );
         Ok(())
     }
 
@@ -2504,9 +2506,11 @@ mod tests {
         );
         assert_eq!(next_pn, 0);
         assert!(skip_manager.skip_pn.is_none());
-        assert!(skip_manager
-            .skip_pn_counter
-            .is_some_and(|count| count >= MIN_SKIP_COUNTER_VALUE));
+        assert!(
+            skip_manager
+                .skip_pn_counter
+                .is_some_and(|count| count >= MIN_SKIP_COUNTER_VALUE)
+        );
         assert!(!skip_manager.should_skip_pn(handshake_completed));
 
         // `should_skip_pn()` should be true once the counter expires

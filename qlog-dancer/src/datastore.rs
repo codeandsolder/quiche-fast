@@ -33,14 +33,17 @@ use std::fmt::Display;
 
 use log::error;
 use log::trace;
+use qlog::events::EventData;
+use qlog::events::RawInfo;
 use qlog::events::http3::Http3Frame;
 use qlog::events::quic::QuicFrame;
 use qlog::events::quic::TransportInitiator;
-use qlog::events::EventData;
-use qlog::events::RawInfo;
 
 use tabled::Tabled;
 
+use crate::PacketType;
+use crate::QlogPointRtt;
+use crate::QlogPointu64;
 use crate::request_stub::HttpRequestStub;
 use crate::request_stub::NaOption;
 use crate::trackers::QuicStreamObservation;
@@ -48,9 +51,6 @@ use crate::trackers::QuicStreamTracker;
 use crate::trackers::StreamBufferTracker;
 use crate::trackers::StreamMaxTracker;
 use crate::trackers::TrackerError;
-use crate::PacketType;
-use crate::QlogPointRtt;
-use crate::QlogPointu64;
 use netlog;
 use netlog::h2;
 use netlog::h2::Http2Settings;
@@ -60,10 +60,10 @@ use netlog::quic;
 mod h2_flow;
 pub use h2_flow::H2SendWindows;
 mod netlog_reader;
-pub use netlog_reader::with_netlog_reader;
 pub use netlog_reader::NetlogSession;
 pub use netlog_reader::QuicRequestDiscovery;
 pub use netlog_reader::StreamBindingMap;
+pub use netlog_reader::with_netlog_reader;
 
 pub type ParseResult<T> = Result<T, serde_json::Error>;
 #[derive(Debug, Clone)]
@@ -701,15 +701,14 @@ impl Datastore {
         // QUIC packet-number space. Compare only consecutive
         // observations in the *same* space to avoid false gaps.
         if let Some(previous) =
-            self.received_netlog_packet_numbers.previous(packet_type)
+            self.received_netlog_packet_numbers.previous(packet_type) &&
+            previous.abs_diff(params.packet_number) > 1
         {
-            if previous.abs_diff(params.packet_number) > 1 {
-                self.discontinuous_packet_number_count = checked_counter_sum(
-                    self.discontinuous_packet_number_count,
-                    1,
-                    "discontinuous_packet_number_count",
-                )?;
-            }
+            self.discontinuous_packet_number_count = checked_counter_sum(
+                self.discontinuous_packet_number_count,
+                1,
+                "discontinuous_packet_number_count",
+            )?;
         }
 
         // Record the latest number only after validating overflow;
@@ -757,14 +756,13 @@ impl Datastore {
         // Resolve any ACK gaps logged before their packet metadata.
         if let Some(pending) = self
             .netlog_ack_sent_missing_packet
-            .remove(&PacketType::Unknown)
+            .remove(&PacketType::Unknown) &&
+            !pending.is_empty()
         {
-            if !pending.is_empty() {
-                self.netlog_ack_sent_missing_packet
-                    .entry(packet_type)
-                    .or_default()
-                    .extend(pending);
-            }
+            self.netlog_ack_sent_missing_packet
+                .entry(packet_type)
+                .or_default()
+                .extend(pending);
         }
     }
 
@@ -1622,8 +1620,8 @@ impl Datastore {
                 RequestActor::Client => &self.received_quic_streams,
                 RequestActor::Server => &self.sent_quic_streams,
             };
-            if let Some(history) = response_streams.streams().get(&stream_id) {
-                if let Some(terminal) = history
+            if let Some(history) = response_streams.streams().get(&stream_id) &&
+                let Some(terminal) = history
                     .points()
                     .iter()
                     .filter_map(|(time, observation)| {
@@ -1637,9 +1635,8 @@ impl Datastore {
                         .then_some(*time)
                     })
                     .min_by(f64::total_cmp)
-                {
-                    req.record_response_terminal(terminal);
-                }
+            {
+                req.record_response_terminal(terminal);
             }
             if let Some(&time) = self.h2_reset_times.get(&stream_id) {
                 req.record_response_terminal(time);
@@ -1877,17 +1874,15 @@ impl Datastore {
                     &mut self.stream_buffer_network_tracker,
             };
 
-            if let Some(stream_id) = dm.stream_id {
-                if let Some(raw) = &dm.raw {
-                    if let (Some(offset), Some(length)) = (dm.offset, raw.length)
-                    {
-                        tracker.update(
-                            stream_id,
-                            StreamAccess { offset, length },
-                            ev_time,
-                        )?;
-                    }
-                }
+            if let Some(stream_id) = dm.stream_id &&
+                let Some(raw) = &dm.raw &&
+                let (Some(offset), Some(length)) = (dm.offset, raw.length)
+            {
+                tracker.update(
+                    stream_id,
+                    StreamAccess { offset, length },
+                    ev_time,
+                )?;
             }
         }
         Ok(())
@@ -2057,11 +2052,11 @@ impl Datastore {
 mod input_tests {
     use super::Datastore;
     use super::VantagePoint;
-    use qlog::events::quic::ParametersSet;
-    use qlog::events::quic::TransportInitiator;
+    use qlog::VantagePointType;
     use qlog::events::Event;
     use qlog::events::EventData;
-    use qlog::VantagePointType;
+    use qlog::events::quic::ParametersSet;
+    use qlog::events::quic::TransportInitiator;
 
     #[test]
     fn invalid_vantage_points_are_reported_in_both_log_formats() {
@@ -2078,8 +2073,8 @@ mod input_tests {
     }
 
     #[test]
-    fn client_and_server_vantage_points_are_recognized(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn client_and_server_vantage_points_are_recognized()
+    -> Result<(), Box<dyn std::error::Error>> {
         let client =
             Datastore::with_qlog_events(&[], &VantagePointType::Client, false)?;
         let server = Datastore::with_sqlog_reader_events(
@@ -2094,8 +2089,8 @@ mod input_tests {
 
     #[test]
     fn every_qlog_data_recipient_has_a_distinct_tracking_destination() {
-        use qlog::events::quic::StreamDataMoved;
         use qlog::events::DataRecipient;
+        use qlog::events::quic::StreamDataMoved;
 
         for recipient in [
             DataRecipient::User,
@@ -2115,12 +2110,17 @@ mod input_tests {
                 }),
                 ..Default::default()
             };
-            assert!(datastore
-                .consume_qlog_event(
-                    &Event::with_time(2.0, EventData::QuicStreamDataMoved(moved)),
-                    false,
-                )
-                .is_ok());
+            assert!(
+                datastore
+                    .consume_qlog_event(
+                        &Event::with_time(
+                            2.0,
+                            EventData::QuicStreamDataMoved(moved)
+                        ),
+                        false,
+                    )
+                    .is_ok()
+            );
             let trackers = [
                 (&DataRecipient::User, &datastore.stream_buffer_user_tracker),
                 (
@@ -2154,8 +2154,8 @@ mod input_tests {
 
     #[test]
     fn stream_end_overflow_propagates_through_both_qlog_decoders() {
-        use qlog::events::quic::StreamDataMoved;
         use qlog::events::DataRecipient;
+        use qlog::events::quic::StreamDataMoved;
 
         let event = Event::with_time(
             2.0,
@@ -2238,10 +2238,11 @@ mod input_tests {
         assert_eq!(ds.last_event_time, 1.0);
         assert!(ds.consume_qlog_event(&events[1], false).is_err());
         assert_eq!(ds.last_event_time, 1.0);
-        assert!(!ds
-            .received_stream_max_data_tracker
-            .streams()
-            .contains_key(&2));
+        assert!(
+            !ds.received_stream_max_data_tracker
+                .streams()
+                .contains_key(&2)
+        );
         assert_eq!(ds.received_stream_max_data_tracker.current_sum(), u64::MAX);
     }
 
@@ -2254,15 +2255,17 @@ mod input_tests {
             initial_max_stream_data_bidi_local: Some(456),
             ..ParametersSet::default()
         };
-        assert!(datastore
-            .consume_qlog_event(
-                &Event::with_time(
-                    1.0,
-                    EventData::QuicParametersSet(Box::new(limits)),
-                ),
-                false,
-            )
-            .is_ok());
+        assert!(
+            datastore
+                .consume_qlog_event(
+                    &Event::with_time(
+                        1.0,
+                        EventData::QuicParametersSet(Box::new(limits)),
+                    ),
+                    false,
+                )
+                .is_ok()
+        );
         assert_eq!(datastore.sent_max_data, []);
         assert_eq!(datastore.received_max_data, []);
         assert_eq!(
@@ -2284,15 +2287,17 @@ mod input_tests {
                 initial_max_data: Some(123),
                 ..ParametersSet::default()
             };
-            assert!(datastore
-                .consume_qlog_event(
-                    &Event::with_time(
-                        1.0,
-                        EventData::QuicParametersSet(Box::new(limits)),
-                    ),
-                    false,
-                )
-                .is_ok());
+            assert!(
+                datastore
+                    .consume_qlog_event(
+                        &Event::with_time(
+                            1.0,
+                            EventData::QuicParametersSet(Box::new(limits)),
+                        ),
+                        false,
+                    )
+                    .is_ok()
+            );
             assert_eq!(
                 datastore.sent_max_data,
                 if expected_local {
@@ -2415,8 +2420,8 @@ mod netlog_tests {
     }
 
     #[test]
-    fn netlog_h3_sent_data_reaches_upload_plot_without_h2_credit(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn netlog_h3_sent_data_reaches_upload_plot_without_h2_credit()
+    -> Result<(), Box<dyn std::error::Error>> {
         let constants = constants()?;
         let mut datastore = Datastore::default();
         for (time, length) in [(101, 4), (105, 9), (108, 0)] {
@@ -2441,8 +2446,8 @@ mod netlog_tests {
     }
 
     #[test]
-    fn netlog_h2_h3_received_data_record_identical_per_stream_histories(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn netlog_h2_h3_received_data_record_identical_per_stream_histories()
+    -> Result<(), Box<dyn std::error::Error>> {
         let constants = constants()?;
         let mut h2 = Datastore {
             application_proto: ApplicationProto::Http2,
@@ -2504,8 +2509,8 @@ mod netlog_tests {
     }
 
     #[test]
-    fn netlog_h2_sent_data_updates_upload_histories_and_send_credit(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn netlog_h2_sent_data_updates_upload_histories_and_send_credit()
+    -> Result<(), Box<dyn std::error::Error>> {
         let constants = constants()?;
         let mut datastore = Datastore::default();
         for (time, length) in [(101, 4), (105, 9), (108, 0)] {
@@ -2535,8 +2540,8 @@ mod netlog_tests {
     }
 
     #[test]
-    fn netlog_quic_reset_and_stop_sending_preserve_direction_and_error_names(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn netlog_quic_reset_and_stop_sending_preserve_direction_and_error_names()
+    -> Result<(), Box<dyn std::error::Error>> {
         let constants = constants()?;
         let mut datastore = Datastore::default();
 
@@ -2643,8 +2648,8 @@ mod netlog_tests {
     }
 
     #[test]
-    fn netlog_quic_credit_uses_high_water_marks_and_received_final_sizes(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn netlog_quic_credit_uses_high_water_marks_and_received_final_sizes()
+    -> Result<(), Box<dyn std::error::Error>> {
         let constants = constants()?;
         let mut datastore = Datastore::default();
         let frame = |stream_id, offset, length| {
@@ -2713,8 +2718,8 @@ mod netlog_tests {
     }
 
     #[test]
-    fn signed_netlog_stream_ids_join_http_headers_data_and_credit(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn signed_netlog_stream_ids_join_http_headers_data_and_credit()
+    -> Result<(), Box<dyn std::error::Error>> {
         let constants = constants()?;
         let mut ds = Datastore::default();
         for (time, kind, payload) in [
@@ -2779,8 +2784,8 @@ mod netlog_tests {
     }
 
     #[test]
-    fn netlog_both_credit_directions_use_shared_initial_and_update_histories(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn netlog_both_credit_directions_use_shared_initial_and_update_histories()
+    -> Result<(), Box<dyn std::error::Error>> {
         let constants = constants()?;
         let mut data = Datastore::default();
         for (time, kind, payload) in [
@@ -2854,8 +2859,8 @@ mod netlog_tests {
     }
 
     #[test]
-    fn netlog_sent_stream_frames_are_decoded_and_counted_independently(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn netlog_sent_stream_frames_are_decoded_and_counted_independently()
+    -> Result<(), Box<dyn std::error::Error>> {
         let constants = constants()?;
         let mut data = Datastore::default();
         for (time, kind, offset, length) in [
@@ -2902,8 +2907,8 @@ mod netlog_tests {
     }
 
     #[test]
-    fn response_terminal_hydration_uses_the_response_direction_and_reset_evidence(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn response_terminal_hydration_uses_the_response_direction_and_reset_evidence()
+    -> Result<(), Box<dyn std::error::Error>> {
         for vantage in [VantagePoint::Client, VantagePoint::Server] {
             let mut ds = Datastore {
                 vantage_point: vantage,
@@ -2943,8 +2948,8 @@ mod netlog_tests {
     }
 
     #[test]
-    fn h2_response_end_stream_and_resets_preserve_lifecycle_evidence(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn h2_response_end_stream_and_resets_preserve_lifecycle_evidence()
+    -> Result<(), Box<dyn std::error::Error>> {
         let constants = constants()?;
         let mut ds = Datastore {
             application_proto: ApplicationProto::Http2,
@@ -3001,8 +3006,8 @@ mod netlog_tests {
     }
 
     #[test]
-    fn netlog_quic_stream_fin_preserves_final_size_without_inventing_requests(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn netlog_quic_stream_fin_preserves_final_size_without_inventing_requests()
+    -> Result<(), Box<dyn std::error::Error>> {
         let constants = constants()?;
         let mut datastore = Datastore::default();
         let fin =
@@ -3037,8 +3042,8 @@ mod netlog_tests {
     }
 
     #[test]
-    fn netlog_signed_time_handles_events_before_session_and_wide_absolute_timestamps(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn netlog_signed_time_handles_events_before_session_and_wide_absolute_timestamps()
+    -> Result<(), Box<dyn std::error::Error>> {
         let constants = constants()?;
         assert_eq!(netlog_relative_time(90, 100), -10.0);
         assert_eq!(netlog_relative_time(110, 100), 10.0);
@@ -3060,8 +3065,8 @@ mod netlog_tests {
     }
 
     #[test]
-    fn netlog_quic_credit_overflow_is_reported_without_mutation(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn netlog_quic_credit_overflow_is_reported_without_mutation()
+    -> Result<(), Box<dyn std::error::Error>> {
         let constants = constants()?;
         let mut datastore = Datastore::default();
         datastore.received_quic_streams.observe(
@@ -3117,8 +3122,8 @@ mod netlog_tests {
     }
 
     #[test]
-    fn netlog_h3_and_h2_counter_overflow_is_rejected_before_mutation(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn netlog_h3_and_h2_counter_overflow_is_rejected_before_mutation()
+    -> Result<(), Box<dyn std::error::Error>> {
         let constants = constants()?;
         for (event, sent, field) in [
             (h3_received(9, 1), false, "received_data_bytes"),
@@ -3188,8 +3193,8 @@ mod netlog_tests {
     }
 
     #[test]
-    fn netlog_received_ack_without_packet_header_keeps_unknown_space_gaps(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn netlog_received_ack_without_packet_header_keeps_unknown_space_gaps()
+    -> Result<(), Box<dyn std::error::Error>> {
         let constants = constants()?;
         let mut datastore = Datastore::default();
         consume(
@@ -3233,8 +3238,8 @@ mod netlog_tests {
     }
 
     #[test]
-    fn netlog_sent_ack_gaps_reclassify_when_packet_header_follows(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn netlog_sent_ack_gaps_reclassify_when_packet_header_follows()
+    -> Result<(), Box<dyn std::error::Error>> {
         let constants = constants()?;
         let mut datastore = Datastore::default();
         consume(&constants, &mut datastore, 101, &quic_ack_sent(vec![9, 11]))?;
@@ -3276,9 +3281,11 @@ mod netlog_tests {
             datastore.netlog_ack_sent_missing_packet[&PacketType::Handshake],
             BTreeSet::from([9, 11, 12])
         );
-        assert!(!datastore
-            .netlog_ack_sent_missing_packet
-            .contains_key(&PacketType::Unknown));
+        assert!(
+            !datastore
+                .netlog_ack_sent_missing_packet
+                .contains_key(&PacketType::Unknown)
+        );
         assert_eq!(
             datastore.packet_sent[&PacketType::Handshake][&17].number,
             17
@@ -3292,8 +3299,8 @@ mod netlog_tests {
     }
 
     #[test]
-    fn netlog_ack_count_overflow_does_not_change_gap_histories(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn netlog_ack_count_overflow_does_not_change_gap_histories()
+    -> Result<(), Box<dyn std::error::Error>> {
         let constants = constants()?;
         let mut datastore = Datastore {
             total_rx_ack: usize::MAX,
@@ -3337,8 +3344,8 @@ mod netlog_tests {
     }
 
     #[test]
-    fn netlog_packet_gaps_are_counted_only_within_each_packet_number_space(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn netlog_packet_gaps_are_counted_only_within_each_packet_number_space()
+    -> Result<(), Box<dyn std::error::Error>> {
         let constants = constants()?;
         let mut datastore = Datastore::default();
         let initial = |number| {
@@ -3422,8 +3429,8 @@ mod netlog_tests {
     }
 
     #[test]
-    fn netlog_discontinuity_overflow_preserves_last_observed_packet_number(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn netlog_discontinuity_overflow_preserves_last_observed_packet_number()
+    -> Result<(), Box<dyn std::error::Error>> {
         let constants = constants()?;
         let mut datastore = Datastore::default();
         datastore
@@ -3455,8 +3462,8 @@ mod netlog_tests {
     }
 
     #[test]
-    fn netlog_recv_acks_have_independent_maximum_from_sent_acks(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn netlog_recv_acks_have_independent_maximum_from_sent_acks()
+    -> Result<(), Box<dyn std::error::Error>> {
         let constants = constants()?;
         let mut datastore = Datastore::default();
         let sent = netlog::Event::Quic(quic::Event::QuicSessionAckFrameSent(
@@ -3515,8 +3522,8 @@ mod netlog_tests {
     }
 
     #[test]
-    fn netlog_h2_close_preserves_error_label_and_session_metadata(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn netlog_h2_close_preserves_error_label_and_session_metadata()
+    -> Result<(), Box<dyn std::error::Error>> {
         let constants = constants()?;
         let event = netlog::Event::H2(h2::Event::Http2SessionClose(
             h2::Http2SessionCloseEvent {
@@ -3549,8 +3556,8 @@ mod netlog_tests {
     }
 
     #[test]
-    fn netlog_h2_stream_reset_preserves_direction_and_missing_description(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn netlog_h2_stream_reset_preserves_direction_and_missing_description()
+    -> Result<(), Box<dyn std::error::Error>> {
         let constants = constants()?;
         let mut datastore = Datastore::default();
         let sent = netlog::Event::H2(h2::Event::Http2SessionSendRstStream(
@@ -3607,8 +3614,8 @@ mod netlog_tests {
     }
 
     #[test]
-    fn h2_received_data_opens_only_observed_local_send_sides(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn h2_received_data_opens_only_observed_local_send_sides()
+    -> Result<(), Box<dyn std::error::Error>> {
         let constants = constants()?;
         let mut data = Datastore::default();
         for (time, event) in [
@@ -3629,8 +3636,8 @@ mod netlog_tests {
     }
 
     #[test]
-    fn netlog_h2_window_update_keeps_independent_stream_and_direction_series(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn netlog_h2_window_update_keeps_independent_stream_and_direction_series()
+    -> Result<(), Box<dyn std::error::Error>> {
         let constants = constants()?;
         let mut datastore = Datastore::default();
         for (time, event) in [
@@ -3659,17 +3666,14 @@ mod netlog_tests {
     }
 
     #[test]
-    fn http2_window_updates_separate_peer_send_credit_and_our_receive_credit(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn http2_window_updates_separate_peer_send_credit_and_our_receive_credit()
+    -> Result<(), Box<dyn std::error::Error>> {
         let constants = constants()?;
         let mut datastore = Datastore::default();
-        assert!(consume(
-            &constants,
-            &mut datastore,
-            110,
-            &h2_window_received(3, 10)
-        )
-        .is_ok());
+        assert!(
+            consume(&constants, &mut datastore, 110, &h2_window_received(3, 10))
+                .is_ok()
+        );
         assert!(
             consume(&constants, &mut datastore, 120, &h2_window_sent(3, 20))
                 .is_ok()
@@ -3678,13 +3682,10 @@ mod netlog_tests {
             consume(&constants, &mut datastore, 130, &h2_window_sent(3, -1))
                 .is_ok()
         );
-        assert!(consume(
-            &constants,
-            &mut datastore,
-            140,
-            &h2_window_received(3, 0)
-        )
-        .is_ok());
+        assert!(
+            consume(&constants, &mut datastore, 140, &h2_window_received(3, 0))
+                .is_ok()
+        );
         assert_eq!(datastore.h2_send_windows.histories()[&3].changes, vec![(
             10.0, 10
         )]);
@@ -3694,8 +3695,8 @@ mod netlog_tests {
     }
 
     #[test]
-    fn h2_initial_window_settings_affect_only_open_send_sides(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn h2_initial_window_settings_affect_only_open_send_sides()
+    -> Result<(), Box<dyn std::error::Error>> {
         let constants = constants()?;
         let mut datastore = Datastore {
             application_proto: ApplicationProto::Http2,
@@ -3783,8 +3784,8 @@ mod netlog_tests {
     }
 
     #[test]
-    fn h2_connection_data_reconstructs_chronological_totals_across_streams(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn h2_connection_data_reconstructs_chronological_totals_across_streams()
+    -> Result<(), Box<dyn std::error::Error>> {
         let constants = constants()?;
         let mut data = Datastore {
             application_proto: ApplicationProto::Http2,
@@ -3816,8 +3817,8 @@ mod netlog_tests {
     }
 
     #[test]
-    fn h2_connection_credit_uses_locally_sent_grants_and_all_outbound_data(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn h2_connection_credit_uses_locally_sent_grants_and_all_outbound_data()
+    -> Result<(), Box<dyn std::error::Error>> {
         let constants = constants()?;
         let mut datastore = Datastore {
             application_proto: ApplicationProto::Http2,
@@ -3860,8 +3861,8 @@ mod netlog_tests {
     }
 
     #[test]
-    fn netlog_reader_propagates_session_cumulative_overflow(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn netlog_reader_propagates_session_cumulative_overflow()
+    -> Result<(), Box<dyn std::error::Error>> {
         let mut source = serde_json::json!({
             "constants": {
                 "activeFieldTrialGroups": [], "addressFamily": {},
@@ -3955,13 +3956,13 @@ mod qlog_rate_tests {
 #[cfg(test)]
 mod qlog_h3_direction_tests {
     use super::Datastore;
+    use qlog::VantagePointType;
+    use qlog::events::Event;
+    use qlog::events::EventData;
     use qlog::events::http3::FrameCreated;
     use qlog::events::http3::FrameParsed;
     use qlog::events::http3::Http3Frame;
     use qlog::events::http3::HttpHeader;
-    use qlog::events::Event;
-    use qlog::events::EventData;
-    use qlog::VantagePointType;
 
     fn headers(values: &[(&str, &str)]) -> Http3Frame {
         Http3Frame::Headers {
@@ -4013,8 +4014,8 @@ mod qlog_h3_direction_tests {
     }
 
     #[test]
-    fn h3_frames_preserve_direction_and_complete_request_response_metadata(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn h3_frames_preserve_direction_and_complete_request_response_metadata()
+    -> Result<(), Box<dyn std::error::Error>> {
         for (vantage, request_created) in [
             (VantagePointType::Client, true),
             (VantagePointType::Server, false),
@@ -4073,8 +4074,8 @@ mod qlog_h3_direction_tests {
         Ok(())
     }
     #[test]
-    fn data_accounting_preserves_known_zero_and_raw_payload_lengths(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn data_accounting_preserves_known_zero_and_raw_payload_lengths()
+    -> Result<(), Box<dyn std::error::Error>> {
         use qlog::events::RawInfo;
 
         let mut events = vec![
@@ -4143,8 +4144,8 @@ mod qlog_h3_direction_tests {
     }
 
     #[test]
-    fn data_counter_overflow_is_atomic_for_both_qlog_directions(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn data_counter_overflow_is_atomic_for_both_qlog_directions()
+    -> Result<(), Box<dyn std::error::Error>> {
         for sent in [true, false] {
             let mut ds = Datastore::default();
             ds.consume_qlog_event(
@@ -4181,6 +4182,9 @@ mod qlog_packet_history_tests {
     use super::Datastore;
     use super::VantagePoint;
     use crate::PacketType;
+    use qlog::events::Event;
+    use qlog::events::EventData;
+    use qlog::events::RawInfo;
     use qlog::events::quic::AckRange;
     use qlog::events::quic::PacketHeader;
     use qlog::events::quic::PacketReceived;
@@ -4189,9 +4193,6 @@ mod qlog_packet_history_tests {
     use qlog::events::quic::ParametersSet;
     use qlog::events::quic::QuicFrame;
     use qlog::events::quic::TransportInitiator;
-    use qlog::events::Event;
-    use qlog::events::EventData;
-    use qlog::events::RawInfo;
 
     fn header(packet_type: WirePacketType, number: Option<u64>) -> PacketHeader {
         PacketHeader {
@@ -4315,8 +4316,8 @@ mod qlog_packet_history_tests {
     }
 
     #[test]
-    fn qlog_receive_credit_uses_frame_end_and_reset_final_size(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn qlog_receive_credit_uses_frame_end_and_reset_final_size()
+    -> Result<(), Box<dyn std::error::Error>> {
         let events = receive_credit_events();
         let sequential = events
             .iter()
@@ -4356,8 +4357,8 @@ mod qlog_packet_history_tests {
     }
 
     #[test]
-    fn qlog_sent_stream_credit_preserves_partial_frames_and_send_time(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn qlog_sent_stream_credit_preserves_partial_frames_and_send_time()
+    -> Result<(), Box<dyn std::error::Error>> {
         // Reverse the directions of the same stream/credit fixture. For
         // outbound stream frames, use the actual send timestamp when present.
         let events = receive_credit_events()
@@ -4398,8 +4399,8 @@ mod qlog_packet_history_tests {
     }
 
     #[test]
-    fn received_packets_are_indexed_and_available_to_the_plot(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn received_packets_are_indexed_and_available_to_the_plot()
+    -> Result<(), Box<dyn std::error::Error>> {
         let events = [
             received(1.0, WirePacketType::Initial, Some(5), vec![]),
             received(2.0, WirePacketType::OneRtt, Some(5), vec![]),
@@ -4433,8 +4434,8 @@ mod qlog_packet_history_tests {
     }
 
     #[test]
-    fn ack_ranges_are_inclusive_and_respect_packet_number_spaces(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn ack_ranges_are_inclusive_and_respect_packet_number_spaces()
+    -> Result<(), Box<dyn std::error::Error>> {
         let events = [
             sent(1.0, WirePacketType::Initial, 5),
             sent(2.0, WirePacketType::Handshake, 5),
@@ -4478,8 +4479,8 @@ mod qlog_packet_history_tests {
     }
 
     #[test]
-    fn missing_packet_number_does_not_discard_frame_observations(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn missing_packet_number_does_not_discard_frame_observations()
+    -> Result<(), Box<dyn std::error::Error>> {
         let mut data = Datastore::default();
         data.consume_qlog_event(
             &Event::with_time(
@@ -4502,8 +4503,8 @@ mod qlog_packet_history_tests {
     }
 
     #[test]
-    fn late_transport_parameters_hydrate_only_the_advertisers_observed_streams(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn late_transport_parameters_hydrate_only_the_advertisers_observed_streams()
+    -> Result<(), Box<dyn std::error::Error>> {
         use super::InitialStreamLimits;
         use super::LocalDirection;
         for vantage in [VantagePoint::Client, VantagePoint::Server] {
@@ -4571,8 +4572,8 @@ mod qlog_packet_history_tests {
     }
 
     #[test]
-    fn transport_limits_follow_advertiser_and_stream_initiator(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn transport_limits_follow_advertiser_and_stream_initiator()
+    -> Result<(), Box<dyn std::error::Error>> {
         for (vantage, local_bidi, remote_bidi) in [
             (VantagePoint::Client, [10, 20], [50, 40]),
             (VantagePoint::Server, [20, 10], [40, 50]),

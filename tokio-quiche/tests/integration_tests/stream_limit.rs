@@ -35,14 +35,14 @@ use h3i_fixtures::summarize_connection;
 use tokio::sync::oneshot;
 use tokio_quiche::quic::QuicConnectionStats;
 
-use h3i::actions::h3::send_headers_frame;
-use h3i::actions::h3::send_headers_frame_with_expected_result;
 use h3i::actions::h3::Action;
 use h3i::actions::h3::ExpectedStreamSendResult;
 use h3i::actions::h3::RequiredStreamsQuota;
 use h3i::actions::h3::StreamEvent;
 use h3i::actions::h3::StreamEventType;
 use h3i::actions::h3::WaitType;
+use h3i::actions::h3::send_headers_frame;
+use h3i::actions::h3::send_headers_frame_with_expected_result;
 
 /// The server advertises a limit of 2 concurrent bidirectional streams.
 /// The client opens those 2 streams successfully, then attempts a third

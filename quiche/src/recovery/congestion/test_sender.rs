@@ -30,14 +30,14 @@ use std::ops::DerefMut;
 use std::time::Duration;
 use std::time::Instant;
 
-use super::rtt::RttStats;
 use super::Acked;
 use super::Congestion;
 use super::Sent;
-use crate::recovery::PacketFlight;
-use crate::recovery::RecoveryConfig;
+use super::rtt::RttStats;
 use crate::CongestionControlAlgorithm;
 use crate::DEFAULT_INITIAL_RTT;
+use crate::recovery::PacketFlight;
+use crate::recovery::RecoveryConfig;
 
 pub(super) type FixtureResult = Result<(), &'static str>;
 
@@ -209,8 +209,8 @@ impl DerefMut for TestSender {
 }
 
 #[test]
-fn mixed_packet_sizes_and_invalid_batches_preserve_flight_accounting(
-) -> FixtureResult {
+fn mixed_packet_sizes_and_invalid_batches_preserve_flight_accounting()
+-> FixtureResult {
     let mut sender = TestSender::new(CongestionControlAlgorithm::Reno, false);
     for size in [1200, 300, 500, 700] {
         sender.send_packet(size);

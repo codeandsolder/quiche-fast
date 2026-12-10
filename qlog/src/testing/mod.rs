@@ -26,12 +26,12 @@
 
 //! Testing utilities for qlog.
 
-use crate::events::quic::PacketType;
 use crate::PacketHeader;
 use crate::Trace;
 use crate::TraceSeq;
 use crate::VantagePoint;
 use crate::VantagePointType;
+use crate::events::quic::PacketType;
 
 #[must_use = "the returned fixture contains the packet header"]
 pub fn make_pkt_hdr(packet_type: PacketType) -> PacketHeader {

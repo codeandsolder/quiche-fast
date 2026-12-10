@@ -28,13 +28,13 @@
 // NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 // SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-use crate::recovery::gcongestion::bbr2::Params;
 use crate::recovery::RecoveryStats;
 use crate::recovery::StartupExit;
 use crate::recovery::StartupExitReason;
+use crate::recovery::gcongestion::bbr2::Params;
 
-use super::network_model::BBRv2NetworkModel;
 use super::BBRv2CongestionEvent;
+use super::network_model::BBRv2NetworkModel;
 
 /// Returns whether startup has reached full bandwidth and should drain.
 pub(super) fn on_congestion_event(

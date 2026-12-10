@@ -175,12 +175,12 @@ pub fn event_list(
 
 #[cfg(test)]
 mod tests {
+    use super::PrintableEvent;
     use super::qlog_event_list;
     use super::sqlog_event_list;
-    use super::PrintableEvent;
     use qlog::events::Event;
-    use serde_json::json;
     use serde_json::Value;
+    use serde_json::json;
 
     fn native(name: &str, data: Value) -> Result<Event, serde_json::Error> {
         let mut event = json!({"time": 1.0, "name": name});
@@ -189,8 +189,8 @@ mod tests {
     }
 
     #[test]
-    fn packet_report_preserves_complete_quic_frame_payloads(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn packet_report_preserves_complete_quic_frame_payloads()
+    -> Result<(), Box<dyn std::error::Error>> {
         let frames = json!([
             {"frame_type": "ack", "acked_ranges": [[1, 3]], "ack_delay": 1.5,
                 "ect0": 4, "ect1": 5, "ce": 6, "raw": {"length": 7}},
@@ -221,8 +221,8 @@ mod tests {
     }
 
     #[test]
-    fn http3_report_preserves_binary_headers_settings_and_raw_data(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn http3_report_preserves_binary_headers_settings_and_raw_data()
+    -> Result<(), Box<dyn std::error::Error>> {
         for frame in [
             json!({"frame_type": "settings", "settings": [{"name": "qpack_max_table_capacity", "value": 42}]}),
             json!({"frame_type": "push_promise", "push_id": 12, "headers": [{"name": "x-test", "value": "abc"}]}),
@@ -244,8 +244,8 @@ mod tests {
     }
 
     #[test]
-    fn native_and_sequential_reports_share_payload_and_metadata(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn native_and_sequential_reports_share_payload_and_metadata()
+    -> Result<(), Box<dyn std::error::Error>> {
         let event: Event = serde_json::from_value(json!({
             "time": 2.0, "name": "quic:connection_started",
             "data": {"local": {"connection_ids": ["local-cid"]}, "remote": {"connection_ids": ["remote-cid"]}},

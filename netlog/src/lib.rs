@@ -121,8 +121,8 @@
 //! (https://www.chromium.org/developers/design-documents/network-stack/netlog/)
 use std::io::BufRead;
 
-use serde::de::DeserializeOwned;
 use serde::Deserialize;
+use serde::de::DeserializeOwned;
 
 use crate::constants::Constants;
 use crate::constants::ConstantsLine;
@@ -349,10 +349,10 @@ mod wire_number;
 
 #[cfg(test)]
 mod input_tests {
-    use super::read_netlog_constants;
-    use super::read_netlog_record;
     use super::EventHeader;
     use super::EventLookupError;
+    use super::read_netlog_constants;
+    use super::read_netlog_record;
     use std::io::Cursor;
     use std::io::Read;
 
@@ -382,8 +382,8 @@ mod input_tests {
     }
 
     #[test]
-    fn unknown_event_id_or_phase_is_recoverable_and_atomic(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn unknown_event_id_or_phase_is_recoverable_and_atomic()
+    -> Result<(), Box<dyn std::error::Error>> {
         let data = constants_document().to_string();
         let mut reader = Cursor::new(data.as_bytes());
         let constants = read_netlog_constants(&mut reader)?;
@@ -419,8 +419,8 @@ mod input_tests {
     }
 
     #[test]
-    fn constants_header_accepts_lf_crlf_whitespace_and_eof(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn constants_header_accepts_lf_crlf_whitespace_and_eof()
+    -> Result<(), Box<dyn std::error::Error>> {
         let document = constants_document().to_string();
         let prefix = document.strip_suffix('}').ok_or("no closing JSON brace")?;
 

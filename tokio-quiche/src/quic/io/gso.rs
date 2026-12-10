@@ -28,20 +28,20 @@ use std::io;
 use std::net::SocketAddr;
 use std::time::Instant;
 
-use crate::metrics::labels::QuicWriteError;
 use crate::metrics::Metrics;
+use crate::metrics::labels::QuicWriteError;
 use crate::quic::Dscp;
 use datagram_socket::DatagramSocketSend;
 use datagram_socket::DatagramSocketSendExt;
 
-#[cfg(all(target_os = "linux", not(feature = "fuzzing")))]
-use nix::sys::socket::sendmsg;
 #[cfg(all(target_os = "linux", not(feature = "fuzzing")))]
 use nix::sys::socket::ControlMessage;
 #[cfg(all(target_os = "linux", not(feature = "fuzzing")))]
 use nix::sys::socket::MsgFlags;
 #[cfg(all(target_os = "linux", not(feature = "fuzzing")))]
 use nix::sys::socket::SockaddrStorage;
+#[cfg(all(target_os = "linux", not(feature = "fuzzing")))]
+use nix::sys::socket::sendmsg;
 #[cfg(all(target_os = "linux", not(feature = "fuzzing")))]
 use smallvec::SmallVec;
 #[cfg(all(target_os = "linux", not(feature = "fuzzing")))]
@@ -209,7 +209,6 @@ pub(super) fn recoverable_send_error(error: &io::Error) -> bool {
 // Maximum number of packets can be sent in UDP GSO.
 pub(super) const UDP_MAX_SEGMENT_COUNT: usize = 64;
 
-#[cfg(not(feature = "gcongestion"))]
 /// Returns a new max send buffer size to avoid the fragmentation
 /// at the end. Maximum send buffer size is min(`MAX_SEND_BUF_SIZE`,
 /// connection's `send_quantum`).
@@ -435,16 +434,16 @@ pub mod test {
     use super::*;
     use crate::metrics::DefaultMetrics;
     use crate::quic::DscpHandle;
+    use nix::sys::socket::ControlMessageOwned;
+    use nix::sys::socket::MsgFlags;
     use nix::sys::socket::recvmsg;
     use nix::sys::socket::setsockopt;
     use nix::sys::socket::sockopt;
-    use nix::sys::socket::ControlMessageOwned;
-    use nix::sys::socket::MsgFlags;
     use std::io::IoSliceMut;
     use std::os::fd::AsRawFd;
     use tokio::net::UdpSocket;
-    use tokio::time::timeout;
     use tokio::time::Duration;
+    use tokio::time::timeout;
 
     const TEST_DSCP_VALUE: u8 = 34;
 
@@ -526,8 +525,8 @@ pub mod test {
     }
 
     #[tokio::test]
-    async fn per_packet_dscp_overrides_socket_without_leaking(
-    ) -> crate::QuicResult<()> {
+    async fn per_packet_dscp_overrides_socket_without_leaking()
+    -> crate::QuicResult<()> {
         let sender = UdpSocket::bind("127.0.0.1:0").await?;
         let receiver = UdpSocket::bind("127.0.0.1:0").await?;
         enable_tos(&receiver)?;
@@ -733,8 +732,8 @@ pub mod test {
     }
 
     #[tokio::test]
-    async fn invalid_udp_segment_sizes_are_errors_not_truncations(
-    ) -> crate::QuicResult<()> {
+    async fn invalid_udp_segment_sizes_are_errors_not_truncations()
+    -> crate::QuicResult<()> {
         let sender = UdpSocket::bind("127.0.0.1:0").await?;
         let receiver = UdpSocket::bind("127.0.0.1:0").await?;
         let metrics = DefaultMetrics;
@@ -760,8 +759,8 @@ pub mod test {
     }
 
     #[tokio::test]
-    async fn txtime_control_message_is_accepted_by_linux_socket(
-    ) -> crate::QuicResult<()> {
+    async fn txtime_control_message_is_accepted_by_linux_socket()
+    -> crate::QuicResult<()> {
         let sender = UdpSocket::bind("127.0.0.1:0").await?;
         let receiver = UdpSocket::bind("127.0.0.1:0").await?;
         let cfg = libc::sock_txtime {
@@ -791,9 +790,9 @@ pub mod test {
 
 #[cfg(test)]
 mod send_tests {
+    use super::PacketSend;
     use super::recoverable_send_error;
     use super::send_packets;
-    use super::PacketSend;
     use crate::metrics::DefaultMetrics;
     use datagram_socket::DatagramSocketSend;
     use std::io;
@@ -832,8 +831,8 @@ mod send_tests {
     }
 
     #[tokio::test]
-    async fn transport_wrapper_preserves_gso_datagram_boundaries(
-    ) -> crate::QuicResult<()> {
+    async fn transport_wrapper_preserves_gso_datagram_boundaries()
+    -> crate::QuicResult<()> {
         let socket = RecordingSocket::default();
         let packet = PacketSend {
             to: "127.0.0.1:1234".parse()?,
@@ -856,8 +855,8 @@ mod send_tests {
     }
 
     #[tokio::test]
-    async fn partial_datagram_is_a_fatal_transport_contract_error(
-    ) -> crate::QuicResult<()> {
+    async fn partial_datagram_is_a_fatal_transport_contract_error()
+    -> crate::QuicResult<()> {
         let socket = RecordingSocket {
             partial: true,
             ..RecordingSocket::default()
@@ -895,8 +894,8 @@ mod send_tests {
     }
 
     #[tokio::test]
-    async fn blocked_send_releases_at_deadline_and_expired_send_is_not_started(
-    ) -> crate::QuicResult<()> {
+    async fn blocked_send_releases_at_deadline_and_expired_send_is_not_started()
+    -> crate::QuicResult<()> {
         tokio::time::pause();
         let packet = PacketSend {
             to: "127.0.0.1:1234".parse()?,
@@ -931,11 +930,13 @@ mod send_tests {
             .await?,
             super::SendOutcome::DeadlineExpired,
         );
-        assert!(socket
-            .datagrams
-            .lock()
-            .map_err(|_| "recording socket poisoned")?
-            .is_empty());
+        assert!(
+            socket
+                .datagrams
+                .lock()
+                .map_err(|_| "recording socket poisoned")?
+                .is_empty()
+        );
         let next_deadline =
             tokio::time::Instant::now() + std::time::Duration::from_millis(20);
         assert_eq!(

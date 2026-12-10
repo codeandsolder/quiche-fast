@@ -26,9 +26,9 @@
 
 use std::sync::Arc;
 
-use std::collections::hash_map;
 use std::collections::HashMap;
 use std::collections::HashSet;
+use std::collections::hash_map;
 use std::ptr::NonNull;
 
 use intrusive_collections::Adapter;
@@ -40,11 +40,11 @@ use intrusive_collections::RBTreeAtomicLink;
 
 use smallvec::SmallVec;
 
-use crate::buffers::DefaultBufFactory;
-use crate::ranges::RangeSet;
 use crate::BufFactory;
 use crate::Error;
 use crate::Result;
+use crate::buffers::DefaultBufFactory;
+use crate::ranges::RangeSet;
 
 const DEFAULT_URGENCY: u8 = 127;
 
@@ -134,11 +134,7 @@ pub enum StreamOpenIntent {
 
 impl StreamOpenIntent {
     pub(crate) const fn from_local(local: bool) -> Self {
-        if local {
-            Self::Local
-        } else {
-            Self::Peer
-        }
+        if local { Self::Local } else { Self::Peer }
     }
 
     const fn is_local(self) -> bool {
@@ -1381,9 +1377,16 @@ mod tests {
         let params = crate::TransportParams::default();
         let mut map = StreamMap::<DefaultBufFactory>::new(1, 1, 1024);
         map.quota_mut(Bidirectional).update_peer_limit(1);
-        assert!(map
-            .get_or_create(0, &params, &params, StreamOpenIntent::Local, false)
-            .is_ok());
+        assert!(
+            map.get_or_create(
+                0,
+                &params,
+                &params,
+                StreamOpenIntent::Local,
+                false
+            )
+            .is_ok()
+        );
         assert_eq!(
             map.get_or_create(
                 4,
@@ -1409,9 +1412,10 @@ mod tests {
         );
         assert_eq!(map.quota(Bidirectional).pending_blocked_limit(), Some(1));
 
-        assert!(map
-            .get_or_create(3, &params, &params, StreamOpenIntent::Peer, false)
-            .is_ok());
+        assert!(
+            map.get_or_create(3, &params, &params, StreamOpenIntent::Peer, false)
+                .is_ok()
+        );
         assert_eq!(
             map.get_or_create(7, &params, &params, StreamOpenIntent::Peer, false)
                 .err(),
@@ -1672,9 +1676,10 @@ mod tests {
             stream_id: 8 | stream_type,
             data: RangeBuf::from(b"a", 0, true),
         }];
-        assert!(pipe
-            .send_pkt_to_server(crate::Type::Short, &frames, &mut [0; 1280])
-            .is_ok());
+        assert!(
+            pipe.send_pkt_to_server(crate::Type::Short, &frames, &mut [0; 1280])
+                .is_ok()
+        );
         assert_eq!(pipe.server.streams.len(), 0);
         Ok(())
     }
@@ -1864,15 +1869,17 @@ mod tests {
             streams.quota_mut(Unidirectional).commit_credit();
         }
 
-        assert!(streams
-            .get_or_create(
-                stream_id,
-                &params,
-                &params,
-                StreamOpenIntent::from_local(local),
-                is_server
-            )
-            .is_ok());
+        assert!(
+            streams
+                .get_or_create(
+                    stream_id,
+                    &params,
+                    &params,
+                    StreamOpenIntent::from_local(local),
+                    is_server
+                )
+                .is_ok()
+        );
         assert!(streams.collected.ranges.is_none());
     }
 
@@ -2337,11 +2344,9 @@ mod tests {
             (5, b"lrow", true, 20, None),
         ] {
             assert_stream_emits(&mut stream, capacity, data, fin, next_off);
-            if acknowledge {
-                if let Some((off, len, remaining)) = ack {
-                    stream.send.ack_and_drop(off, len);
-                    assert_eq!(stream.send.bufs_count(), remaining);
-                }
+            if acknowledge && let Some((off, len, remaining)) = ack {
+                stream.send.ack_and_drop(off, len);
+                assert_eq!(stream.send.bufs_count(), remaining);
             }
         }
         assert!(!stream.is_flushable());
@@ -2458,15 +2463,17 @@ mod tests {
         for stream_id in [8, 12, 4] {
             assert!(is_local(stream_id, false), "stream id is client initiated");
             assert!(is_bidi(stream_id), "stream id is bidirectional");
-            assert!(streams
-                .get_or_create(
-                    stream_id,
-                    &local_tp,
-                    &peer_tp,
-                    StreamOpenIntent::Peer,
-                    true
-                )
-                .is_ok());
+            assert!(
+                streams
+                    .get_or_create(
+                        stream_id,
+                        &local_tp,
+                        &peer_tp,
+                        StreamOpenIntent::Peer,
+                        true
+                    )
+                    .is_ok()
+            );
         }
     }
 
@@ -2480,15 +2487,17 @@ mod tests {
 
         // Highest permitted
         let stream_id = 8;
-        assert!(streams
-            .get_or_create(
-                stream_id,
-                &local_tp,
-                &peer_tp,
-                StreamOpenIntent::Peer,
-                true
-            )
-            .is_ok());
+        assert!(
+            streams
+                .get_or_create(
+                    stream_id,
+                    &local_tp,
+                    &peer_tp,
+                    StreamOpenIntent::Peer,
+                    true
+                )
+                .is_ok()
+        );
 
         // One more than highest permitted
         let stream_id = 12;
@@ -2519,8 +2528,8 @@ mod tests {
         Ok(())
     }
 
-    fn writable_priority_fixture(
-    ) -> (StreamMap, crate::TransportParams, crate::TransportParams) {
+    fn writable_priority_fixture()
+    -> (StreamMap, crate::TransportParams, crate::TransportParams) {
         let local = crate::TransportParams::default();
         let peer = crate::TransportParams {
             initial_max_stream_data_bidi_local: 100,

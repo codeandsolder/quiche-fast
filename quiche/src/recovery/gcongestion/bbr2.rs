@@ -40,12 +40,11 @@ use std::time::Instant;
 
 use network_model::BBRv2NetworkModel;
 
-use crate::recovery::gcongestion::Bandwidth;
 use crate::recovery::RecoveryStats;
+use crate::recovery::gcongestion::Bandwidth;
 
 use self::mode::Mode;
 
-use super::bbr::SendTimeState;
 use super::Acked;
 use super::BbrAckCompensation;
 use super::BbrBwLoReductionStrategy;
@@ -54,6 +53,7 @@ use super::BbrRttJumpDetector;
 use super::CongestionControl;
 use super::Lost;
 use super::RttStats;
+use super::bbr::SendTimeState;
 
 const MAX_MODE_CHANGES_PER_CONGESTION_EVENT: usize = 4;
 

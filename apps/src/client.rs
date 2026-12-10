@@ -26,13 +26,13 @@
 
 use crate::args::ClientArgs;
 use crate::args::CommonArgs;
+use crate::common::Http3Conn;
+use crate::common::Http09Conn;
+use crate::common::HttpConn;
 use crate::common::alpns;
 use crate::common::generate_cid_and_reset_token;
 #[cfg(feature = "qlog")]
 use crate::common::make_qlog_writer;
-use crate::common::Http09Conn;
-use crate::common::Http3Conn;
-use crate::common::HttpConn;
 use crate::sendto::DatagramBatch;
 use crate::sendto::DatagramQueue;
 

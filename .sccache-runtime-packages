@@ -1,0 +1,4 @@
+# Native qlog-dancer chart backend (same development packages as CI).
+libexpat1-dev
+libfontconfig-dev
+libfreetype-dev

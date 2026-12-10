@@ -29,10 +29,10 @@ mod id;
 mod map;
 
 pub use self::error::HandshakeError;
-pub(super) use self::id::generate_routable_cid;
 pub use self::id::ConnectionIdGenerator;
 pub use self::id::SharedConnectionIdGenerator;
 pub use self::id::SimpleConnectionIdGenerator;
+pub(super) use self::id::generate_routable_cid;
 pub(super) use self::map::ConnectionMap;
 pub(super) use self::map::ConnectionMapCommand;
 pub(super) use self::map::RouteLease;
@@ -65,6 +65,8 @@ use tokio_util::task::AbortOnDropHandle;
 use tracing as log;
 
 use self::error::make_handshake_result;
+use super::DscpHandle;
+use super::QuicheConnection;
 use super::hooks::ConnectionHook;
 use super::io::connection_stage::Close;
 use super::io::connection_stage::ConnectionStageContext;
@@ -75,13 +77,11 @@ use super::io::worker::IoWorkerParams;
 use super::io::worker::Running;
 use super::io::worker::RunningOrClosing;
 use super::io::worker::WriteState;
-use super::DscpHandle;
-use super::QuicheConnection;
+use crate::QuicResult;
 use crate::metrics::Metrics;
+use crate::quic::io::worker::INCOMING_QUEUE_SIZE;
 use crate::quic::io::worker::IoWorker;
 use crate::quic::io::worker::WriterConfig;
-use crate::quic::io::worker::INCOMING_QUEUE_SIZE;
-use crate::QuicResult;
 
 /// Wrapper for connection statistics recorded by [quiche].
 #[derive(Debug)]

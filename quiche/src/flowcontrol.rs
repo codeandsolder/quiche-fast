@@ -148,13 +148,10 @@ impl FlowControl {
     pub fn autotune_window(&mut self, now: Instant, rtt: Duration) {
         if let Some(elapsed) = self
             .last_update
-            .and_then(|last| now.checked_duration_since(last))
+            .and_then(|last| now.checked_duration_since(last)) &&
+            elapsed < rtt.saturating_mul(WINDOW_TRIGGER_FACTOR)
         {
-            if elapsed < rtt.saturating_mul(WINDOW_TRIGGER_FACTOR) {
-                self.set_window(
-                    self.window.saturating_mul(WINDOW_INCREASE_FACTOR),
-                );
-            }
+            self.set_window(self.window.saturating_mul(WINDOW_INCREASE_FACTOR));
         }
     }
 

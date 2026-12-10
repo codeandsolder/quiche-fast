@@ -76,8 +76,8 @@ fn wrapped_http3_and_quic_errors_expose_their_sources() -> TestResult {
 }
 
 #[test]
-fn controller_can_transfer_receiver_without_losing_command_senders(
-) -> anyhow::Result<()> {
+fn controller_can_transfer_receiver_without_losing_command_senders()
+-> anyhow::Result<()> {
     let (mut driver, controller) =
         H3Driver::<ClientHooks>::new(&Http3Settings::default());
     let commands = controller.h3_cmd_sender();
@@ -99,8 +99,8 @@ fn controller_can_transfer_receiver_without_losing_command_senders(
 /// The peer's first HEADERS are already queued when the deadline expires.
 /// Processing the network input directly must not bypass timeout enforcement.
 #[tokio::test(start_paused = true)]
-async fn late_first_headers_are_rejected_without_polling_idle_timer(
-) -> anyhow::Result<()> {
+async fn late_first_headers_are_rejected_without_polling_idle_timer()
+-> anyhow::Result<()> {
     use crate::http3::settings::Http3Settings;
     use std::time::Duration;
 
@@ -390,8 +390,8 @@ mod client_side_driver {
     }
 
     #[test]
-    fn queued_requests_retry_in_order_after_stream_credit_returns(
-    ) -> anyhow::Result<()> {
+    fn queued_requests_retry_in_order_after_stream_credit_returns()
+    -> anyhow::Result<()> {
         let mut helper = single_stream_client()?;
         for request_id in 1..=3 {
             helper.driver_enqueue_request(
@@ -441,8 +441,8 @@ mod client_side_driver {
     }
 
     #[test]
-    fn peer_goaway_rejects_unassigned_requests_and_keeps_open_stream(
-    ) -> anyhow::Result<()> {
+    fn peer_goaway_rejects_unassigned_requests_and_keeps_open_stream()
+    -> anyhow::Result<()> {
         let mut helper = single_stream_client()?;
         helper.driver_enqueue_request(1, make_request_headers("GET"), None)?;
         helper.driver_enqueue_request(2, make_request_headers("GET"), None)?;
@@ -1137,20 +1137,24 @@ mod client_side_driver {
         helper.pipe.advance()?;
         assert_eq!(helper.driver.waiting_streams.upstream_len(), 0);
         assert_eq!(helper.driver.waiting_streams.downstream_len(), 0);
-        assert!(helper
-            .driver
-            .stream_map
-            .get(&0)
-            .ok_or("missing stream context")?
-            .recv
-            .is_some());
-        assert!(helper
-            .driver
-            .stream_map
-            .get(&0)
-            .ok_or("missing stream context")?
-            .queued_frame
-            .is_some());
+        assert!(
+            helper
+                .driver
+                .stream_map
+                .get(&0)
+                .ok_or("missing stream context")?
+                .recv
+                .is_some()
+        );
+        assert!(
+            helper
+                .driver
+                .stream_map
+                .get(&0)
+                .ok_or("missing stream context")?
+                .queued_frame
+                .is_some()
+        );
 
         // clsoe the channel.
         drop(resp.send);
@@ -1658,8 +1662,8 @@ mod server_side_driver {
     /// Control-plane shutdown must still reach the read half after the
     /// peer has stopped the write half and its data channel was cancelled.
     #[test]
-    fn control_shutdown_after_stop_closes_remaining_direction(
-    ) -> anyhow::Result<()> {
+    fn control_shutdown_after_stop_closes_remaining_direction()
+    -> anyhow::Result<()> {
         let mut helper = DriverTestHelper::<ServerHooks>::ready()?;
         let stream_id = helper
             .peer_client_send_request(&make_request_headers("POST"), false)?;
@@ -1877,11 +1881,12 @@ mod server_side_driver {
             ServerH3Event::Headers { incoming_headers, .. } => incoming_headers
         );
 
-        assert!(req
-            .send
-            .get_ref()
-            .ok_or("missing outbound stream sender")?
-            .is_closed());
+        assert!(
+            req.send
+                .get_ref()
+                .ok_or("missing outbound stream sender")?
+                .is_closed()
+        );
         assert_eq!(
             req.h3_audit_stats.recvd_stop_sending_error_code(),
             Some(4242)
@@ -3234,8 +3239,8 @@ mod server_side_driver {
     }
 
     #[test]
-    fn datagrams_before_headers_do_not_create_autonomous_flows(
-    ) -> anyhow::Result<()> {
+    fn datagrams_before_headers_do_not_create_autonomous_flows()
+    -> anyhow::Result<()> {
         let mut helper = datagram_helper()?;
         for prefix in 0..32 {
             helper.pipe.client.dgram_send(&[prefix, 0xaa])?;
@@ -3255,8 +3260,8 @@ mod server_side_driver {
     }
 
     #[test]
-    fn flow_shutdown_does_not_wait_for_saturated_datagram_queue(
-    ) -> anyhow::Result<()> {
+    fn flow_shutdown_does_not_wait_for_saturated_datagram_queue()
+    -> anyhow::Result<()> {
         let mut helper = datagram_helper()?;
         let (send, _recv, _headers) = open_datagram_request(&mut helper)?;
         drop(helper.controller);
@@ -3293,8 +3298,8 @@ mod server_side_driver {
     }
 
     #[test]
-    fn datagram_directions_follow_stream_halves_and_purge_stale_egress(
-    ) -> anyhow::Result<()> {
+    fn datagram_directions_follow_stream_halves_and_purge_stale_egress()
+    -> anyhow::Result<()> {
         let mut helper = datagram_helper()?;
         let (send, mut recv, _headers) = open_datagram_request(&mut helper)?;
         let stream_id = send.stream_id();
@@ -3362,8 +3367,8 @@ mod server_side_driver {
     }
 
     #[test]
-    fn malformed_datagram_prefix_closes_connection_with_datagram_error(
-    ) -> anyhow::Result<()> {
+    fn malformed_datagram_prefix_closes_connection_with_datagram_error()
+    -> anyhow::Result<()> {
         let mut oversized = [0; 8];
         octets::OctetsMut::with_slice(&mut oversized)
             .put_varint(octets::MAX_VAR_INT / 4 + 1)?;
@@ -3394,8 +3399,8 @@ mod server_side_driver {
     /// Verify that datagrams are silently dropped and no flow is
     /// created when extended connect is disabled.
     #[test]
-    fn process_dgram_skips_flow_creation_when_extended_connect_disabled(
-    ) -> TestResult {
+    fn process_dgram_skips_flow_creation_when_extended_connect_disabled()
+    -> TestResult {
         let mut config = default_quiche_config()?;
         config.enable_dgram(true, 100, 100);
 

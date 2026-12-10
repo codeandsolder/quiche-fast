@@ -259,11 +259,11 @@ fn record_priority(
     priority: Option<String>, time: f64, selected: &mut NaOption<String>,
     selected_time: &mut Option<f64>,
 ) {
-    if let Some(priority) = priority {
-        if selected_time.is_none_or(|old| time >= old) {
-            *selected = NaOption::new(Some(priority));
-            *selected_time = Some(time);
-        }
+    if let Some(priority) = priority &&
+        selected_time.is_none_or(|old| time >= old)
+    {
+        *selected = NaOption::new(Some(priority));
+        *selected_time = Some(time);
     }
 }
 
@@ -858,8 +858,8 @@ mod report_tests {
     use tabled::Tabled;
 
     #[test]
-    fn report_fields_match_headers_and_use_last_response_timestamp(
-    ) -> Result<(), super::DataLengthOverflow> {
+    fn report_fields_match_headers_and_use_last_response_timestamp()
+    -> Result<(), super::DataLengthOverflow> {
         for actor in [RequestActor::Client, RequestActor::Server] {
             let request = HttpRequestStub {
                 request_actor: actor,
@@ -913,8 +913,8 @@ mod report_tests {
     }
 
     #[test]
-    fn transfer_measurement_does_not_invent_elapsed_time(
-    ) -> Result<(), super::DataLengthOverflow> {
+    fn transfer_measurement_does_not_invent_elapsed_time()
+    -> Result<(), super::DataLengthOverflow> {
         let history = super::HttpDataHistory::with_known_frames(&[(1.0, 1000)])?;
         let single = history.measurement(Some(1.0));
         assert_eq!(single.duration.inner, Some(0.0));
@@ -929,11 +929,13 @@ mod report_tests {
         }
         let large =
             super::HttpDataHistory::with_known_frames(&[(2.0, u64::MAX)])?;
-        assert!(large
-            .measurement(Some(1.0))
-            .rate
-            .inner
-            .is_some_and(f64::is_finite));
+        assert!(
+            large
+                .measurement(Some(1.0))
+                .rate
+                .inner
+                .is_some_and(f64::is_finite)
+        );
         let zero =
             super::HttpDataHistory::with_known_frames(&[(1.0, 0), (2.0, 0)])?;
         assert_eq!(zero.measurement(Some(1.0)).rate.inner, Some(0.0));
@@ -941,8 +943,8 @@ mod report_tests {
     }
 
     #[test]
-    fn report_transfer_intervals_are_endpoint_independent(
-    ) -> Result<(), super::DataLengthOverflow> {
+    fn report_transfer_intervals_are_endpoint_independent()
+    -> Result<(), super::DataLengthOverflow> {
         for actor in [RequestActor::Client, RequestActor::Server] {
             let client = super::HttpDataHistory::with_known_frames(&[
                 (3.0, 250),

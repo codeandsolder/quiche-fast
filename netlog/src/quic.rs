@@ -566,12 +566,17 @@ mod tests {
 
     #[test]
     fn parses_transport_parameters_without_panics_or_fake_zero_values() {
-        let p = TransportParameters::from("[Client legacy[version 00000001] [chosen_version 00000001 other_versions 00000001] initial_max_data 9007199254740993 initial_max_stream_data_bidi_local 0 initial_max_stream_data_bidi_remote malformed preferred_address [initial_max_data 9 [::1]:443] max_datagram_frame_size 65536]");
+        let p = TransportParameters::from(
+            "[Client legacy[version 00000001] [chosen_version 00000001 other_versions 00000001] initial_max_data 9007199254740993 initial_max_stream_data_bidi_local 0 initial_max_stream_data_bidi_remote malformed preferred_address [initial_max_data 9 [::1]:443] max_datagram_frame_size 65536]",
+        );
         assert_eq!(p.initial_max_data, Some(9_007_199_254_740_993));
         assert_eq!(p.initial_max_stream_data_bidi_local, Some(0));
         assert_eq!(p.initial_max_stream_data_bidi_remote, None);
         assert_eq!(p.max_datagram_frame_size, Some(65536));
-        assert_eq!(p.versions, "legacy[version 00000001] [chosen_version 00000001 other_versions 00000001]");
+        assert_eq!(
+            p.versions,
+            "legacy[version 00000001] [chosen_version 00000001 other_versions 00000001]"
+        );
         let p = TransportParameters::from(
             "[Server initial_max_data 42 initial_max_stream_data_uni 17]",
         );
@@ -596,8 +601,8 @@ mod tests {
     }
 
     #[test]
-    fn signed_chromium_stream_ids_round_trip_to_unsigned_stream_identity(
-    ) -> Result<(), serde_json::Error> {
+    fn signed_chromium_stream_ids_round_trip_to_unsigned_stream_identity()
+    -> Result<(), serde_json::Error> {
         use super::QuicSessionBlockedFrameReceivedParams;
         use super::QuicSessionRstStreamFrameParams;
         use super::QuicSessionStopSendingFrameSentParams;
@@ -644,16 +649,18 @@ mod tests {
             assert_eq!(window.stream_id, -1);
             assert_eq!(blocked.stream_id, -1);
         }
-        assert!(serde_json::from_str::<QuicSessionWindowUpdateFrameParams>(
-            r#"{"stream_id":-2147483649,"byte_offset":4}"#
-        )
-        .is_err());
+        assert!(
+            serde_json::from_str::<QuicSessionWindowUpdateFrameParams>(
+                r#"{"stream_id":-2147483649,"byte_offset":4}"#
+            )
+            .is_err()
+        );
         Ok(())
     }
 
     #[test]
-    fn ack_records_preserve_numeric_strings_and_timestamp_objects(
-    ) -> Result<(), serde_json::Error> {
+    fn ack_records_preserve_numeric_strings_and_timestamp_objects()
+    -> Result<(), serde_json::Error> {
         let decoded: QuicSessionAckFrameEvent = serde_json::from_str(
             r#"{"params":{"delta_time_largest_observed_us":"123","largest_observed":"9007199254740995","missing_packets":[2,"9007199254740993"],"received_packet_times":[{"packet_number":"9007199254740994","received":"-12"}],"smallest_observed":1}}"#,
         )?;

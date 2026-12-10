@@ -33,25 +33,25 @@ use std::net::SocketAddrV4;
 use std::net::SocketAddrV6;
 use std::num::NonZeroUsize;
 use std::os::fd::AsRawFd;
-use std::task::ready;
 use std::task::Context;
 use std::task::Poll;
+use std::task::ready;
 use std::time::Duration;
 use std::time::SystemTime;
 
 use foundations::telemetry::metrics::Counter;
 use foundations::telemetry::metrics::TimeHistogram;
-use nix::sys::socket::recvmsg;
 use nix::sys::socket::ControlMessageOwned;
 use nix::sys::socket::MsgFlags;
 use nix::sys::socket::SockaddrStorage;
+use nix::sys::socket::recvmsg;
 use tokio::io::Interest;
 use tokio::net::UdpSocket;
 
 use super::Incoming;
 use crate::buf_factory::BufFactory;
-use crate::metrics::labels::QuicHandshakeStage;
 use crate::metrics::Metrics;
+use crate::metrics::labels::QuicHandshakeStage;
 
 pub(super) struct LinuxReceiver {
     buffer: Vec<u8>,
@@ -316,8 +316,8 @@ fn timestamp(seconds: i128, nanoseconds: i128) -> Option<SystemTime> {
 
 #[cfg(test)]
 mod tests {
-    use super::timestamp;
     use super::Ancillary;
+    use super::timestamp;
     use nix::sys::socket::ControlMessageOwned;
     use std::net::Ipv6Addr;
     use std::net::SocketAddr;
@@ -328,10 +328,10 @@ mod tests {
     #[test]
     fn rejects_invalid_gro_lengths() -> crate::QuicResult<()> {
         for size in [i32::MIN, -1, 0, 65536, i32::MAX] {
-            assert!(Ancillary::decode([ControlMessageOwned::UdpGroSegments(
-                size
-            )])
-            .is_err());
+            assert!(
+                Ancillary::decode([ControlMessageOwned::UdpGroSegments(size)])
+                    .is_err()
+            );
         }
         for size in [1, 1200, 65535] {
             let metadata =
@@ -428,9 +428,9 @@ mod tests {
     #[tokio::test]
     async fn wildcard_packet_info_preserves_reply_source() -> crate::QuicResult<()>
     {
-        use crate::quic::io::gso::send_packets_before;
         use crate::quic::io::gso::PacketSend;
         use crate::quic::io::gso::SendOutcome;
+        use crate::quic::io::gso::send_packets_before;
         use crate::socket::SocketCapabilitiesBuilder;
         use std::time::Instant;
         use tokio::net::UdpSocket;
@@ -440,13 +440,13 @@ mod tests {
             ("[::]:0", "127.0.0.2", "127.0.0.1:0", true),
         ] {
             let socket = if dualstack {
-                use nix::sys::socket::bind;
-                use nix::sys::socket::setsockopt;
-                use nix::sys::socket::socket;
                 use nix::sys::socket::AddressFamily;
                 use nix::sys::socket::SockFlag;
                 use nix::sys::socket::SockType;
                 use nix::sys::socket::SockaddrIn6;
+                use nix::sys::socket::bind;
+                use nix::sys::socket::setsockopt;
+                use nix::sys::socket::socket;
                 use std::os::fd::AsRawFd;
                 let fd = socket(
                     AddressFamily::Inet6,
