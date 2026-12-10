@@ -14,3 +14,8 @@ mio = { version = "1.0", features = ["net", "os-poll"] }
 quiche = { path = "../../quiche" }
 btls = { git = "https://github.com/codeandsolder/btls-fast.git", rev = "61d6a91f6e8031568a7e44f1bf51ae71456ee9d3" }
 url = "2.5.9"
+
+[dev-dependencies]
+env_logger = "0.11.12"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0.157"
