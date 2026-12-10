@@ -538,48 +538,49 @@ pub extern "C" fn quiche_config_set_curves_list(
     config_string_operation(config, curves, Config::set_curves_list)
 }
 
-#[unsafe(no_mangle)]
-pub extern "C" fn quiche_config_verify_peer(config: *mut Config, v: bool) {
-    let config = ffi_mut!(config);
-
-    config.verify_peer(v);
+// Direct, infallible C configuration operations share the same pointer
+// validation. Fallible operations and argument conversions remain explicit.
+macro_rules! config_setters {
+    ($($export:ident => $method:ident($($arg:ident: $ty:ty),*);)*) => {
+        $(
+            #[unsafe(no_mangle)]
+            pub extern "C" fn $export(config: *mut Config, $($arg: $ty),*) {
+                let config = ffi_mut!(config);
+                config.$method($($arg),*);
+            }
+        )*
+    };
 }
 
-#[unsafe(no_mangle)]
-pub extern "C" fn quiche_config_grease(config: *mut Config, v: bool) {
-    let config = ffi_mut!(config);
-
-    config.grease(v);
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn quiche_config_discover_pmtu(config: *mut Config, v: bool) {
-    let config = ffi_mut!(config);
-
-    config.discover_pmtu(v);
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn quiche_config_set_pmtud_max_probes(
-    config: *mut Config, max_probes: u8,
-) {
-    let config = ffi_mut!(config);
-
-    config.set_pmtud_max_probes(max_probes);
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn quiche_config_log_keys(config: *mut Config) {
-    let config = ffi_mut!(config);
-
-    config.log_keys();
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn quiche_config_enable_early_data(config: *mut Config) {
-    let config = ffi_mut!(config);
-
-    config.enable_early_data();
+config_setters! {
+    quiche_config_verify_peer => verify_peer(v: bool);
+    quiche_config_grease => grease(v: bool);
+    quiche_config_discover_pmtu => discover_pmtu(v: bool);
+    quiche_config_set_pmtud_max_probes => set_pmtud_max_probes(max_probes: u8);
+    quiche_config_log_keys => log_keys();
+    quiche_config_enable_early_data => enable_early_data();
+    quiche_config_set_max_amplification_factor => set_max_amplification_factor(v: usize);
+    quiche_config_set_max_idle_timeout => set_max_idle_timeout(v: u64);
+    quiche_config_set_max_recv_udp_payload_size => set_max_recv_udp_payload_size(v: size_t);
+    quiche_config_set_initial_max_data => set_initial_max_data(v: u64);
+    quiche_config_set_initial_max_stream_data_bidi_local => set_initial_max_stream_data_bidi_local(v: u64);
+    quiche_config_set_initial_max_stream_data_bidi_remote => set_initial_max_stream_data_bidi_remote(v: u64);
+    quiche_config_set_initial_max_stream_data_uni => set_initial_max_stream_data_uni(v: u64);
+    quiche_config_set_initial_max_streams_bidi => set_initial_max_streams_bidi(v: u64);
+    quiche_config_set_initial_max_streams_uni => set_initial_max_streams_uni(v: u64);
+    quiche_config_set_ack_delay_exponent => set_ack_delay_exponent(v: u64);
+    quiche_config_set_max_ack_delay => set_max_ack_delay(v: u64);
+    quiche_config_set_disable_active_migration => set_disable_active_migration(v: bool);
+    quiche_config_set_initial_congestion_window_packets => set_initial_congestion_window_packets(packets: size_t);
+    quiche_config_enable_hystart => enable_hystart(v: bool);
+    quiche_config_enable_pacing => enable_pacing(v: bool);
+    quiche_config_set_max_pacing_rate => set_max_pacing_rate(v: u64);
+    quiche_config_enable_dgram => enable_dgram(enabled: bool, recv_queue_len: size_t, send_queue_len: size_t);
+    quiche_config_set_max_send_udp_payload_size => set_max_send_udp_payload_size(v: size_t);
+    quiche_config_set_max_connection_window => set_max_connection_window(v: u64);
+    quiche_config_set_max_stream_window => set_max_stream_window(v: u64);
+    quiche_config_set_active_connection_id_limit => set_active_connection_id_limit(v: u64);
+    quiche_config_set_disable_dcid_reuse => set_disable_dcid_reuse(v: bool);
 }
 
 #[unsafe(no_mangle)]
@@ -594,112 +595,6 @@ pub extern "C" fn quiche_config_set_application_protos(
         protos_len,
         Config::set_application_protos_wire_format,
     )
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn quiche_config_set_max_amplification_factor(
-    config: *mut Config, v: usize,
-) {
-    let config = ffi_mut!(config);
-
-    config.set_max_amplification_factor(v);
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn quiche_config_set_max_idle_timeout(
-    config: *mut Config, v: u64,
-) {
-    let config = ffi_mut!(config);
-
-    config.set_max_idle_timeout(v);
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn quiche_config_set_max_recv_udp_payload_size(
-    config: *mut Config, v: size_t,
-) {
-    let config = ffi_mut!(config);
-
-    config.set_max_recv_udp_payload_size(v);
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn quiche_config_set_initial_max_data(
-    config: *mut Config, v: u64,
-) {
-    let config = ffi_mut!(config);
-
-    config.set_initial_max_data(v);
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn quiche_config_set_initial_max_stream_data_bidi_local(
-    config: *mut Config, v: u64,
-) {
-    let config = ffi_mut!(config);
-
-    config.set_initial_max_stream_data_bidi_local(v);
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn quiche_config_set_initial_max_stream_data_bidi_remote(
-    config: *mut Config, v: u64,
-) {
-    let config = ffi_mut!(config);
-
-    config.set_initial_max_stream_data_bidi_remote(v);
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn quiche_config_set_initial_max_stream_data_uni(
-    config: *mut Config, v: u64,
-) {
-    let config = ffi_mut!(config);
-
-    config.set_initial_max_stream_data_uni(v);
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn quiche_config_set_initial_max_streams_bidi(
-    config: *mut Config, v: u64,
-) {
-    let config = ffi_mut!(config);
-
-    config.set_initial_max_streams_bidi(v);
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn quiche_config_set_initial_max_streams_uni(
-    config: *mut Config, v: u64,
-) {
-    let config = ffi_mut!(config);
-
-    config.set_initial_max_streams_uni(v);
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn quiche_config_set_ack_delay_exponent(
-    config: *mut Config, v: u64,
-) {
-    let config = ffi_mut!(config);
-
-    config.set_ack_delay_exponent(v);
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn quiche_config_set_max_ack_delay(config: *mut Config, v: u64) {
-    let config = ffi_mut!(config);
-
-    config.set_max_ack_delay(v);
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn quiche_config_set_disable_active_migration(
-    config: *mut Config, v: bool,
-) {
-    let config = ffi_mut!(config);
-
-    config.set_disable_active_migration(v);
 }
 
 #[unsafe(no_mangle)]
@@ -729,82 +624,6 @@ pub extern "C" fn quiche_config_set_cc_algorithm(
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn quiche_config_set_initial_congestion_window_packets(
-    config: *mut Config, packets: size_t,
-) {
-    let config = ffi_mut!(config);
-
-    config.set_initial_congestion_window_packets(packets);
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn quiche_config_enable_hystart(config: *mut Config, v: bool) {
-    let config = ffi_mut!(config);
-
-    config.enable_hystart(v);
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn quiche_config_enable_pacing(config: *mut Config, v: bool) {
-    let config = ffi_mut!(config);
-
-    config.enable_pacing(v);
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn quiche_config_set_max_pacing_rate(config: *mut Config, v: u64) {
-    let config = ffi_mut!(config);
-
-    config.set_max_pacing_rate(v);
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn quiche_config_enable_dgram(
-    config: *mut Config, enabled: bool, recv_queue_len: size_t,
-    send_queue_len: size_t,
-) {
-    let config = ffi_mut!(config);
-
-    config.enable_dgram(enabled, recv_queue_len, send_queue_len);
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn quiche_config_set_max_send_udp_payload_size(
-    config: *mut Config, v: size_t,
-) {
-    let config = ffi_mut!(config);
-
-    config.set_max_send_udp_payload_size(v);
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn quiche_config_set_max_connection_window(
-    config: *mut Config, v: u64,
-) {
-    let config = ffi_mut!(config);
-
-    config.set_max_connection_window(v);
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn quiche_config_set_max_stream_window(
-    config: *mut Config, v: u64,
-) {
-    let config = ffi_mut!(config);
-
-    config.set_max_stream_window(v);
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn quiche_config_set_active_connection_id_limit(
-    config: *mut Config, v: u64,
-) {
-    let config = ffi_mut!(config);
-
-    config.set_active_connection_id_limit(v);
-}
-
-#[unsafe(no_mangle)]
 pub extern "C" fn quiche_config_set_stateless_reset_token(
     config: *mut Config, v: *const u8,
 ) {
@@ -816,15 +635,6 @@ pub extern "C" fn quiche_config_set_stateless_reset_token(
     };
     let reset_token = u128::from_be_bytes(reset_token);
     config.set_stateless_reset_token(Some(reset_token));
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn quiche_config_set_disable_dcid_reuse(
-    config: *mut Config, v: bool,
-) {
-    let config = ffi_mut!(config);
-
-    config.set_disable_dcid_reuse(v);
 }
 
 #[unsafe(no_mangle)]
@@ -3039,6 +2849,52 @@ mod tests {
             ),
             c_int::from(FFI_ERR_INVALID_ARGUMENT)
         );
+        Ok(())
+    }
+
+    #[test]
+    fn c_configuration_setters_are_negotiated_by_the_peer() -> TestResult {
+        let mut config = test_utils::Pipe::default_config("cubic")?;
+        let ptr = &raw mut config;
+        quiche_config_discover_pmtu(ptr, false);
+        quiche_config_set_max_recv_udp_payload_size(ptr, 1400);
+        quiche_config_set_max_send_udp_payload_size(ptr, 1300);
+        quiche_config_set_initial_max_data(ptr, 12000);
+        quiche_config_set_initial_max_stream_data_bidi_local(ptr, 2400);
+        quiche_config_set_initial_max_stream_data_bidi_remote(ptr, 3600);
+        quiche_config_set_initial_max_stream_data_uni(ptr, 4800);
+        quiche_config_set_initial_max_streams_bidi(ptr, 5);
+        quiche_config_set_initial_max_streams_uni(ptr, 7);
+        quiche_config_set_ack_delay_exponent(ptr, 4);
+        quiche_config_set_max_ack_delay(ptr, 30);
+        quiche_config_set_active_connection_id_limit(ptr, 4);
+        quiche_config_set_disable_active_migration(ptr, true);
+        // Null configuration pointers are no-ops for these void APIs.
+        quiche_config_set_initial_max_data(std::ptr::null_mut(), 999);
+        quiche_config_log_keys(std::ptr::null_mut());
+        quiche_config_enable_dgram(std::ptr::null_mut(), true, 1, 1);
+
+        let mut pipe = test_utils::Pipe::with_config(&mut config)?;
+        pipe.handshake()?;
+        let mut peer = MaybeUninit::<TransportParams>::uninit();
+        assert!(quiche_conn_peer_transport_params(
+            &raw const pipe.client,
+            peer.as_mut_ptr()
+        ));
+        // SAFETY: the successful C API call initialized the structure.
+        let peer = unsafe { peer.assume_init() };
+        assert_eq!(peer.max_udp_payload_size, 1400);
+        assert_eq!(pipe.client.max_send_udp_payload_size(), 1300);
+        assert_eq!(peer.initial_max_data, 12000);
+        assert_eq!(peer.initial_max_stream_data_bidi_local, 2400);
+        assert_eq!(peer.initial_max_stream_data_bidi_remote, 3600);
+        assert_eq!(peer.initial_max_stream_data_uni, 4800);
+        assert_eq!(peer.initial_max_streams_bidi, 5);
+        assert_eq!(peer.initial_max_streams_uni, 7);
+        assert_eq!(peer.ack_delay_exponent, 4);
+        assert_eq!(peer.max_ack_delay, 30);
+        assert_eq!(peer.active_conn_id_limit, 4);
+        assert!(peer.disable_active_migration);
         Ok(())
     }
 
