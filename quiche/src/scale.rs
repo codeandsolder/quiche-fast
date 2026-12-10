@@ -164,12 +164,12 @@ pub fn scale_ratio_usize(
 
 #[cfg(test)]
 mod tests {
+    use super::Rounding;
     use super::scale_gain_div_u64;
     use super::scale_ratio_u64;
     use super::scale_ratio_usize;
     use super::scale_u64;
     use super::scale_usize;
-    use super::Rounding;
 
     #[test]
     fn wide_scaling_preserves_full_significand_product() {
@@ -223,8 +223,8 @@ mod tests {
     }
 
     #[test]
-    fn rational_scaling_preserves_integer_loss_and_rounding(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn rational_scaling_preserves_integer_loss_and_rounding()
+    -> Result<(), Box<dyn std::error::Error>> {
         for value in [0, 1, 7, 10, 11, (1 << 53) + 1, u64::MAX] {
             let product = u128::from(value) * 7;
             for (rounding, expected) in [
@@ -292,8 +292,8 @@ mod tests {
     }
 
     #[test]
-    fn dyadic_gains_match_wide_integer_reference(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn dyadic_gains_match_wide_integer_reference()
+    -> Result<(), Box<dyn std::error::Error>> {
         // Independently evaluate a set of dyadic factors as rational numbers,
         // including full-width inputs and values whose f64 conversion loses
         // bits. No floating-point intermediate is used by the oracle.

@@ -29,9 +29,9 @@
 use crate::frame::EnrichedHeaders;
 use crate::frame::H3iFrame;
 use crate::quiche;
-use quiche::h3::frame::Frame as QFrame;
 use quiche::h3::Error as H3Error;
 use quiche::h3::Result;
+use quiche::h3::frame::Frame as QFrame;
 
 /// Maximum buffered frame payload in bytes.
 const MAX_STREAM_STATE_SIZE: u64 = 2_000_000;
@@ -255,9 +255,9 @@ mod tests {
     use super::MAX_STREAM_STATE_SIZE;
     use crate::frame::H3iFrame;
     use crate::quiche;
+    use quiche::h3::Result;
     use quiche::h3::frame::Frame;
     use quiche::h3::testing::Session;
-    use quiche::h3::Result;
 
     const DONE: H3Error = H3Error::Done;
 

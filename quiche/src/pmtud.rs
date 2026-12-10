@@ -308,8 +308,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn configuration_retains_probe_policy_and_bounds_by_both_limits(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn configuration_retains_probe_policy_and_bounds_by_both_limits()
+    -> Result<(), Box<dyn std::error::Error>> {
         let mut config = Config::default();
         assert!(config.create(1500, 1450).is_none());
         config.max_probes = 7;

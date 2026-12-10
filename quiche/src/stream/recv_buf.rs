@@ -33,10 +33,10 @@ use std::ops::Bound::Unbounded;
 use std::time::Duration;
 use std::time::Instant;
 
-use crate::stream::RecvAction;
-use crate::stream::RecvBufResetReturn;
 use crate::Error;
 use crate::Result;
+use crate::stream::RecvAction;
+use crate::stream::RecvBufResetReturn;
 
 use crate::flowcontrol;
 

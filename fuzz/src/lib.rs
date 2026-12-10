@@ -44,7 +44,7 @@ impl<'a> PktsData<'a> {
 }
 
 pub fn reset_rand_for_fuzzing() {
-    extern "C" {
+    unsafe extern "C" {
         fn RAND_reset_for_fuzzing();
     }
 

@@ -282,15 +282,21 @@
 //! [`send_response()`]: struct.Connection.html#method.send_response
 //! [`send_body()`]: struct.Connection.html#method.send_body
 
-use std::collections::hash_map;
 use std::collections::HashSet;
 use std::collections::VecDeque;
+use std::collections::hash_map;
 
 #[cfg(feature = "sfv")]
 use std::convert::TryFrom;
 use std::fmt;
 use std::fmt::Write;
 
+#[cfg(feature = "qlog")]
+use qlog::events::EventData;
+#[cfg(feature = "qlog")]
+use qlog::events::EventImportance;
+#[cfg(feature = "qlog")]
+use qlog::events::EventType;
 #[cfg(feature = "qlog")]
 use qlog::events::http3::FrameCreated;
 #[cfg(feature = "qlog")]
@@ -305,15 +311,9 @@ use qlog::events::http3::Initiator;
 use qlog::events::http3::StreamType;
 #[cfg(feature = "qlog")]
 use qlog::events::http3::StreamTypeSet;
-#[cfg(feature = "qlog")]
-use qlog::events::EventData;
-#[cfg(feature = "qlog")]
-use qlog::events::EventImportance;
-#[cfg(feature = "qlog")]
-use qlog::events::EventType;
 
-use crate::buffers::BufFactory;
 use crate::BufSplit;
+use crate::buffers::BufFactory;
 
 /// List of ALPN tokens of supported HTTP/3 versions.
 ///
@@ -1203,7 +1203,10 @@ impl Connection {
     ) -> Result<Self> {
         let is_client = !conn.is_server;
         if is_client && !(conn.is_established() || conn.is_in_early_data()) {
-            trace!("{} QUIC connection must be established or in early data before creating an HTTP/3 connection", conn.trace_id());
+            trace!(
+                "{} QUIC connection must be established or in early data before creating an HTTP/3 connection",
+                conn.trace_id()
+            );
             return Err(Error::Internal);
         }
 
@@ -3467,17 +3470,17 @@ fn data_payload_capacity(requested: usize, credit: usize) -> Option<usize> {
 #[doc(hidden)]
 #[cfg(any(test, feature = "internal"))]
 pub mod testing {
-    use super::frame;
-    use super::stream;
     use super::BufFactory;
     use super::Config;
     use super::Connection;
     use super::Event;
     use super::Header;
     use super::Result;
+    use super::frame;
+    use super::stream;
 
-    use crate::test_utils;
     use crate::DefaultBufFactory;
+    use crate::test_utils;
 
     /// Session is an HTTP/3 test helper structure. It holds a client, server
     /// and pipe that allows them to communicate.
@@ -6841,9 +6844,11 @@ mod tests {
                 if payload < requested && (payload as u64) < octets::MAX_VAR_INT {
                     let next = payload + 1;
                     let next_overhead = 1 + octets::varint_len(next as u64);
-                    assert!(credit
-                        .checked_sub(next_overhead)
-                        .is_none_or(|n| n < next));
+                    assert!(
+                        credit
+                            .checked_sub(next_overhead)
+                            .is_none_or(|n| n < next)
+                    );
                 }
             }
         }

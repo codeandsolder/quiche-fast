@@ -24,10 +24,10 @@
 // NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 // SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-use crate::plots::packet_sent::draw_packet_sent_received_plot;
 use crate::plots::ChartConfig;
 use crate::plots::ChartOutputType;
 use crate::plots::PlotParameters;
+use crate::plots::packet_sent::draw_packet_sent_received_plot;
 use std::error::Error;
 
 use crate::datastore::Datastore;
@@ -61,16 +61,16 @@ pub fn plot_packet_received(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::plots::fallible::test_support::TempCharts;
     use crate::plots::AreaMargin;
     use crate::plots::ChartMargin;
     use crate::plots::ChartSize;
     use crate::plots::ClampParams;
     use crate::plots::PlotColors;
+    use crate::plots::fallible::test_support::TempCharts;
 
     #[test]
-    fn received_timeline_uses_lower_canvas_instead_of_reserving_blank_panel(
-    ) -> Result<(), Box<dyn Error>> {
+    fn received_timeline_uses_lower_canvas_instead_of_reserving_blank_panel()
+    -> Result<(), Box<dyn Error>> {
         let params = PlotParameters {
             clamp: ClampParams::default(),
             cwnd_y_max: None,
@@ -119,8 +119,8 @@ mod tests {
     }
 
     #[test]
-    fn empty_received_chart_renders_and_invalid_output_fails_cleanly(
-    ) -> Result<(), Box<dyn Error>> {
+    fn empty_received_chart_renders_and_invalid_output_fails_cleanly()
+    -> Result<(), Box<dyn Error>> {
         let params = PlotParameters {
             clamp: ClampParams::default(),
             cwnd_y_max: None,

@@ -27,24 +27,24 @@
 #[cfg(target_arch = "wasm32")]
 use crate::plots::fallible::canvas_area;
 use crate::plots::fallible::checked_time_range;
+use plotters::coord::Shift;
 use plotters::coord::types::RangedCoordf64;
 use plotters::coord::types::RangedCoordu64;
-use plotters::coord::Shift;
 use plotters::drawing::DrawingAreaErrorKind;
 #[cfg(not(target_arch = "wasm32"))]
 use plotters::prelude::AsRelative;
+use plotters::prelude::BLACK;
+use plotters::prelude::BLUE;
+use plotters::prelude::CYAN;
 use plotters::prelude::Cartesian2d;
 use plotters::prelude::ChartBuilder;
 use plotters::prelude::ChartContext;
 use plotters::prelude::Color;
 use plotters::prelude::DrawingBackend;
-use plotters::prelude::RGBColor;
-use plotters::prelude::SeriesLabelPosition;
-use plotters::prelude::BLACK;
-use plotters::prelude::BLUE;
-use plotters::prelude::CYAN;
 use plotters::prelude::GREEN;
 use plotters::prelude::MAGENTA;
+use plotters::prelude::RGBColor;
+use plotters::prelude::SeriesLabelPosition;
 use plotters::style::full_palette::PURPLE_500;
 #[cfg(target_arch = "wasm32")]
 use plotters_canvas::CanvasBackend;
@@ -53,6 +53,11 @@ use std::error::Error;
 use std::io;
 use std::ops::Range;
 
+use crate::QlogPointu64;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::plots::ChartConfig;
+use crate::plots::ChartOutputType;
+use crate::plots::PlotParameters;
 use crate::plots::chart_label_style;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::plots::chart_subtitle_style;
@@ -63,11 +68,6 @@ use crate::plots::colors::MUSTARD;
 use crate::plots::colors::ORANGE;
 use crate::plots::draw_line;
 use crate::plots::draw_mesh;
-#[cfg(not(target_arch = "wasm32"))]
-use crate::plots::ChartConfig;
-use crate::plots::ChartOutputType;
-use crate::plots::PlotParameters;
-use crate::QlogPointu64;
 
 #[cfg(not(target_arch = "wasm32"))]
 use crate::datastore::Datastore;
@@ -473,9 +473,9 @@ pub fn plot_main_plot<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::plots::fallible::test_support::chart_params;
-    use crate::plots::fallible::test_support::TempCharts;
     use crate::plots::ClampParams;
+    use crate::plots::fallible::test_support::TempCharts;
+    use crate::plots::fallible::test_support::chart_params;
 
     fn render_stream_group(
         streams: &BTreeMap<u64, Vec<QlogPointu64>>,
@@ -497,8 +497,8 @@ mod tests {
     }
 
     #[test]
-    fn stream_groups_skip_empty_entries_without_stealing_legend_label(
-    ) -> Result<(), Box<dyn Error>> {
+    fn stream_groups_skip_empty_entries_without_stealing_legend_label()
+    -> Result<(), Box<dyn Error>> {
         let nonempty = BTreeMap::from([
             (5, vec![(1.0, 3), (2.0, 4)]),
             (8, vec![(2.0, 5), (4.0, 6)]),
@@ -521,8 +521,8 @@ mod tests {
     }
 
     #[test]
-    fn empty_overview_renders_all_panels_and_bad_output_returns_error(
-    ) -> Result<(), Box<dyn Error>> {
+    fn empty_overview_renders_all_panels_and_bad_output_returns_error()
+    -> Result<(), Box<dyn Error>> {
         let params = chart_params();
         let ss = SeriesStore::default();
         let ds = Datastore::default();
@@ -551,8 +551,8 @@ mod tests {
     }
 
     #[test]
-    fn overview_axes_include_received_times_and_reject_reversed_clamps(
-    ) -> Result<(), Box<dyn Error>> {
+    fn overview_axes_include_received_times_and_reject_reversed_clamps()
+    -> Result<(), Box<dyn Error>> {
         let series = SeriesStore {
             sent_x_min: 9.0,
             sent_x_max: 10.0,

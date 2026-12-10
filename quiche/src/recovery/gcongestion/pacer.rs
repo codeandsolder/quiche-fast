@@ -30,13 +30,13 @@
 
 use std::time::Instant;
 
-use crate::recovery::gcongestion::bbr2::BBRv2;
-use crate::recovery::gcongestion::Bandwidth;
-use crate::recovery::gcongestion::CongestionControl;
-use crate::recovery::rtt::RttStats;
 use crate::recovery::RecoveryStats;
 use crate::recovery::ReleaseDecision;
 use crate::recovery::ReleaseTime;
+use crate::recovery::gcongestion::Bandwidth;
+use crate::recovery::gcongestion::CongestionControl;
+use crate::recovery::gcongestion::bbr2::BBRv2;
+use crate::recovery::rtt::RttStats;
 
 use super::Acked;
 use super::Lost;

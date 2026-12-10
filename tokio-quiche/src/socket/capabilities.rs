@@ -25,13 +25,9 @@
 // SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #[cfg(target_os = "linux")]
-use libc::c_int;
+use libc::IP_MTU_DISCOVER;
 #[cfg(target_os = "linux")]
-use libc::c_void;
-#[cfg(target_os = "linux")]
-use libc::sock_txtime;
-#[cfg(target_os = "linux")]
-use libc::socklen_t;
+use libc::IP_PMTUDISC_PROBE;
 #[cfg(target_os = "linux")]
 use libc::IPPROTO_IP;
 #[cfg(target_os = "linux")]
@@ -41,13 +37,19 @@ use libc::IPV6_MTU_DISCOVER;
 #[cfg(target_os = "linux")]
 use libc::IPV6_PMTUDISC_PROBE;
 #[cfg(target_os = "linux")]
-use libc::IP_MTU_DISCOVER;
-#[cfg(target_os = "linux")]
-use libc::IP_PMTUDISC_PROBE;
+use libc::SO_RCVMARK;
 #[cfg(target_os = "linux")]
 use libc::SOL_SOCKET;
 #[cfg(target_os = "linux")]
-use libc::SO_RCVMARK;
+use libc::c_int;
+#[cfg(target_os = "linux")]
+use libc::c_void;
+#[cfg(target_os = "linux")]
+use libc::sock_txtime;
+#[cfg(target_os = "linux")]
+use libc::socklen_t;
+#[cfg(target_os = "linux")]
+use nix::sys::socket::SetSockOpt;
 #[cfg(target_os = "linux")]
 use nix::sys::socket::getsockopt;
 #[cfg(target_os = "linux")]
@@ -74,8 +76,6 @@ use nix::sys::socket::sockopt::TxTime;
 use nix::sys::socket::sockopt::UdpGroSegment;
 #[cfg(target_os = "linux")]
 use nix::sys::socket::sockopt::UdpGsoSegment;
-#[cfg(target_os = "linux")]
-use nix::sys::socket::SetSockOpt;
 #[cfg(target_os = "linux")]
 use std::io;
 #[cfg(target_os = "linux")]

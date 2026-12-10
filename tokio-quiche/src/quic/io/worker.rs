@@ -39,19 +39,21 @@ use super::connection_stage::ConnectionStage;
 use super::connection_stage::ConnectionStageContext;
 use super::connection_stage::Handshake;
 use super::connection_stage::RunningApplication;
-use super::gso::recoverable_send_error;
-use super::gso::send_packets_before;
-#[cfg(not(feature = "gcongestion"))]
-use super::gso::tune_max_send_size;
 use super::gso::PacketSend;
 use super::gso::SendOutcome;
 use super::gso::UDP_MAX_GSO_PACKET_SIZE;
 use super::gso::UDP_MAX_SEGMENT_COUNT;
+use super::gso::recoverable_send_error;
+use super::gso::send_packets_before;
+#[cfg(not(feature = "gcongestion"))]
+use super::gso::tune_max_send_size;
 use super::utilization_estimator::BandwidthReporter;
 
-use crate::metrics::labels;
+use crate::QuicResult;
 use crate::metrics::Metrics;
-use crate::quic::connection::replace_shared_stats;
+use crate::metrics::labels;
+use crate::quic::DscpHandle;
+use crate::quic::QuicheConnection;
 use crate::quic::connection::ApplicationOverQuic;
 use crate::quic::connection::HandshakeError;
 use crate::quic::connection::HandshakeInfo;
@@ -59,12 +61,10 @@ use crate::quic::connection::Incoming;
 use crate::quic::connection::QuicConnectionStats;
 use crate::quic::connection::RouteLease;
 use crate::quic::connection::SharedConnectionIdGenerator;
+use crate::quic::connection::replace_shared_stats;
 use crate::quic::hooks::ConnectionHook;
-use crate::quic::DscpHandle;
-use crate::quic::QuicheConnection;
 use crate::socket::SocketCapabilities;
 use crate::socket::SocketCapability;
-use crate::QuicResult;
 
 use btls::ssl::SslRef;
 use datagram_socket::DatagramSocketSend;

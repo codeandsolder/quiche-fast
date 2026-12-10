@@ -32,11 +32,19 @@ use log::debug;
 use log::error;
 use log::info;
 use log::warn;
+use qlog_dancer::LogFileData;
+use qlog_dancer::LogFileParseResult;
+use qlog_dancer::SerializationFormat;
 use qlog_dancer::config::AppConfig;
 use qlog_dancer::config::ChartKind;
 use qlog_dancer::config::ChartSelection;
 use qlog_dancer::config::PlotConfig;
 use qlog_dancer::parse_log_file;
+use qlog_dancer::plots::AreaMargin;
+use qlog_dancer::plots::ChartMargin;
+use qlog_dancer::plots::ChartOutputType;
+use qlog_dancer::plots::ChartSize;
+use qlog_dancer::plots::PlotParameters;
 use qlog_dancer::plots::conn_flow_control;
 use qlog_dancer::plots::conn_overview;
 use qlog_dancer::plots::conn_overview::OverviewChartOutputType;
@@ -46,19 +54,11 @@ use qlog_dancer::plots::pending::PendingPlotParams;
 use qlog_dancer::plots::stream_multiplex;
 use qlog_dancer::plots::stream_multiplex::MultiplexPlotsParams;
 use qlog_dancer::plots::stream_sparks;
-use qlog_dancer::plots::AreaMargin;
-use qlog_dancer::plots::ChartMargin;
-use qlog_dancer::plots::ChartOutputType;
-use qlog_dancer::plots::ChartSize;
-use qlog_dancer::plots::PlotParameters;
 use qlog_dancer::plots::{
     self,
 };
 use qlog_dancer::reports::report;
 use qlog_dancer::seriesstore::SeriesStore;
-use qlog_dancer::LogFileData;
-use qlog_dancer::LogFileParseResult;
-use qlog_dancer::SerializationFormat;
 
 fn main() -> ExitCode {
     env_logger::builder().init();

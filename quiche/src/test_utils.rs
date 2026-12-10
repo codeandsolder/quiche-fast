@@ -24,11 +24,6 @@
 // NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 // SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-use crate::accept_with_buf_factory;
-use crate::connect_with_buffer_factory;
-use crate::frame;
-use crate::packet;
-use crate::rand;
 use crate::BufFactory;
 use crate::Config;
 use crate::Connection;
@@ -36,11 +31,16 @@ use crate::ConnectionId;
 use crate::DefaultBufFactory;
 use crate::Error;
 use crate::Header;
+use crate::PROTOCOL_VERSION;
 use crate::RecvInfo;
 use crate::Result;
 use crate::SendInfo;
 use crate::Type;
-use crate::PROTOCOL_VERSION;
+use crate::accept_with_buf_factory;
+use crate::connect_with_buffer_factory;
+use crate::frame;
+use crate::packet;
+use crate::rand;
 use std::net::SocketAddr;
 use std::time::Instant;
 
@@ -688,9 +688,9 @@ pub fn trigger_ack_based_loss<F: BufFactory>(
 
 #[cfg(test)]
 mod fixture_tests {
+    use super::Pipe;
     use super::decode_pkt;
     use super::recv_send;
-    use super::Pipe;
     use crate::Error;
 
     #[test]

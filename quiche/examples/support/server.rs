@@ -381,13 +381,15 @@ mod tests {
             tokens.validate(peer, &token, &destination).as_deref(),
             Some(original.as_slice())
         );
-        assert!(tokens
-            .validate(
-                SocketAddr::from(([127, 0, 0, 2], 1234)),
-                &token,
-                &destination
-            )
-            .is_none());
+        assert!(
+            tokens
+                .validate(
+                    SocketAddr::from(([127, 0, 0, 2], 1234)),
+                    &token,
+                    &destination
+                )
+                .is_none()
+        );
         assert!(tokens.validate(peer, &token, &[0; 16]).is_none());
         for index in 0..token.len() {
             let mut corrupted = token.clone();

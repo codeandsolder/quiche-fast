@@ -28,11 +28,11 @@ use std::cmp;
 
 use std::collections::VecDeque;
 
-use crate::buffers::BufSplit;
-use crate::range_buf::RangeBuf;
 use crate::BufFactory;
 use crate::Error;
 use crate::Result;
+use crate::buffers::BufSplit;
+use crate::range_buf::RangeBuf;
 
 use crate::buffers::DefaultBufFactory;
 use crate::ranges;
@@ -712,8 +712,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn stream_buffered_accounting_keeps_full_logical_width(
-    ) -> std::result::Result<(), Box<dyn std::error::Error>> {
+    fn stream_buffered_accounting_keeps_full_logical_width()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
         let mut streams = <crate::stream::StreamMap>::new(5, 5, 15);
         let baseline = u64::from(u32::MAX);
         let params = crate::TransportParams {
@@ -1164,8 +1164,8 @@ mod tests {
     }
 
     #[test]
-    fn sparse_ack_and_loss_match_byte_state_model(
-    ) -> std::result::Result<(), Box<dyn std::error::Error>> {
+    fn sparse_ack_and_loss_match_byte_state_model()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         enum ByteState {
             Pending,
@@ -1268,8 +1268,8 @@ mod tests {
     }
 
     #[test]
-    fn send_buf_final_size_retransmit(
-    ) -> std::result::Result<(), Box<dyn std::error::Error>> {
+    fn send_buf_final_size_retransmit()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
         let mut buf = [0; 50];
         let mut send = <SendBuf>::new(u64::MAX);
 

@@ -397,12 +397,6 @@ use std::time::Duration;
 use std::time::Instant;
 
 #[cfg(feature = "qlog")]
-use qlog::events::quic::DataMovedAdditionalInfo;
-#[cfg(feature = "qlog")]
-use qlog::events::quic::QuicEventType;
-#[cfg(feature = "qlog")]
-use qlog::events::quic::TransportInitiator;
-#[cfg(feature = "qlog")]
 use qlog::events::DataRecipient;
 #[cfg(feature = "qlog")]
 use qlog::events::Event;
@@ -414,6 +408,12 @@ use qlog::events::EventImportance;
 use qlog::events::EventType;
 #[cfg(feature = "qlog")]
 use qlog::events::RawInfo;
+#[cfg(feature = "qlog")]
+use qlog::events::quic::DataMovedAdditionalInfo;
+#[cfg(feature = "qlog")]
+use qlog::events::quic::QuicEventType;
+#[cfg(feature = "qlog")]
+use qlog::events::quic::TransportInitiator;
 
 use smallvec::SmallVec;
 
@@ -2661,11 +2661,11 @@ impl<F: BufFactory> Connection<F> {
         &mut self, writer: Box<dyn std::io::Write + Send + Sync>, title: String,
         description: String, qlog_level: QlogLevel,
     ) {
-        use qlog::events::quic::TransportInitiator;
-        use qlog::events::HTTP3_URI;
-        use qlog::events::QUIC_URI;
         use qlog::CommonFields;
         use qlog::ReferenceTime;
+        use qlog::events::HTTP3_URI;
+        use qlog::events::QUIC_URI;
+        use qlog::events::quic::TransportInitiator;
 
         let vp = if self.is_server {
             qlog::VantagePointType::Server
@@ -8962,14 +8962,16 @@ impl<F: BufFactory> Connection<F> {
             // 0-RTT packets anymore, so clear the buffer now.
             self.undecryptable_pkts.clear();
 
-            trace!("{} connection established: proto={:?} cipher={:?} curve={:?} sigalg={:?} resumed={} {:?}",
-                   self.trace_id,
-                   std::str::from_utf8(self.application_proto()),
-                   self.handshake.cipher(),
-                   self.handshake.curve(),
-                   self.handshake.sigalg(),
-                   self.handshake.is_resumed(),
-                   self.peer_parameters.effective());
+            trace!(
+                "{} connection established: proto={:?} cipher={:?} curve={:?} sigalg={:?} resumed={} {:?}",
+                self.trace_id,
+                std::str::from_utf8(self.application_proto()),
+                self.handshake.cipher(),
+                self.handshake.curve(),
+                self.handshake.sigalg(),
+                self.handshake.is_resumed(),
+                self.peer_parameters.effective()
+            );
         }
 
         Ok(())
@@ -9989,9 +9991,7 @@ impl<F: BufFactory> Connection<F> {
         if let Some((old_pid, old_local_addr, old_peer_addr)) = reused_cid_info {
             trace!(
                 "{} reused CID seq {in_scid_seq} of ({old_local_addr},{old_peer_addr}) (path {old_pid}) on ({},{})",
-                self.trace_id,
-                info.to,
-                info.from
+                self.trace_id, info.to, info.from
             );
 
             self.paths.notify_event(PathEvent::ReusedSourceConnectionId(
@@ -10477,10 +10477,10 @@ pub use crate::recovery::StartupExitReason;
 
 pub use crate::stream::StreamIter;
 
+pub use crate::transport_params::MAX_ACK_DELAY_EXPONENT;
 pub use crate::transport_params::TransportParams;
 pub use crate::transport_params::UnknownTransportParameter;
 pub use crate::transport_params::UnknownTransportParameters;
-pub use crate::transport_params::MAX_ACK_DELAY_EXPONENT;
 
 pub use crate::buffers::BufFactory;
 pub use crate::buffers::BufSplit;

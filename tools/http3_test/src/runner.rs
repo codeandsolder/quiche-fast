@@ -26,7 +26,6 @@
 
 use quiche::h3::NameValue;
 
-
 use crate::Http3TestError;
 
 pub fn run(
@@ -216,8 +215,12 @@ pub fn run(
             }
 
             if reqs_complete != reqs_count {
-                error!("Client timed out after {:?} and only completed {}/{} requests",
-                req_start.elapsed(), reqs_complete, reqs_count);
+                error!(
+                    "Client timed out after {:?} and only completed {}/{} requests",
+                    req_start.elapsed(),
+                    reqs_complete,
+                    reqs_count
+                );
                 return Err(Http3TestError::HttpFail);
             }
 
@@ -408,8 +411,12 @@ pub fn run(
             info!("connection closed, {:?}", conn.stats());
 
             if reqs_complete != reqs_count {
-                error!("Client timed out after {:?} and only completed {}/{} requests",
-                req_start.elapsed(), reqs_complete, reqs_count);
+                error!(
+                    "Client timed out after {:?} and only completed {}/{} requests",
+                    req_start.elapsed(),
+                    reqs_complete,
+                    reqs_count
+                );
                 return Err(Http3TestError::HttpFail);
             }
 

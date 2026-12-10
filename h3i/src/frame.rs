@@ -33,12 +33,12 @@ use std::sync::Arc;
 
 use crate::quiche;
 
-use quiche::h3::frame::Frame as QFrame;
 use quiche::h3::Header;
 use quiche::h3::NameValue;
+use quiche::h3::frame::Frame as QFrame;
+use serde::Serialize;
 use serde::ser::SerializeStruct;
 use serde::ser::Serializer;
-use serde::Serialize;
 
 use crate::client::connection_summary::MAX_SERIALIZED_BUFFER_LEN;
 
@@ -545,8 +545,8 @@ mod tests {
     use super::H3iFrame;
     use super::ResetStream;
     use crate::quiche;
-    use quiche::h3::frame::Frame;
     use quiche::h3::Header;
+    use quiche::h3::frame::Frame;
 
     fn headers(fields: &[(&[u8], &[u8])]) -> Result<H3iFrame, BoxError> {
         Ok(H3iFrame::try_from(
@@ -558,8 +558,8 @@ mod tests {
     }
 
     #[test]
-    fn decoded_header_block_preserves_original_wire_representation(
-    ) -> Result<(), BoxError> {
+    fn decoded_header_block_preserves_original_wire_representation()
+    -> Result<(), BoxError> {
         let headers = vec![
             Header::new(b":status", b"200"),
             Header::new(b"x-test", b"test"),
@@ -580,8 +580,8 @@ mod tests {
     }
 
     #[test]
-    fn header_trigger_matches_multiset_without_requiring_order(
-    ) -> Result<(), BoxError> {
+    fn header_trigger_matches_multiset_without_requiring_order()
+    -> Result<(), BoxError> {
         let trigger = CloseTriggerFrame::new(
             0,
             headers(&[(b"hello", b"world"), (b"go", b"jets"), (b"go", b"jets")])?,
@@ -608,12 +608,14 @@ mod tests {
         ]);
         assert_eq!(decoded.header_values(b"absent").next(), None);
         assert!(!trigger.is_equivalent(&missing_duplicate));
-        assert!(!trigger.is_equivalent(
-            &Frame::Data {
-                payload: Vec::new()
-            }
-            .into()
-        ));
+        assert!(
+            !trigger.is_equivalent(
+                &Frame::Data {
+                    payload: Vec::new()
+                }
+                .into()
+            )
+        );
         let empty = CloseTriggerFrame::new(0, headers(&[])?);
         assert!(empty.is_equivalent(&match_frame));
         assert!(empty.is_equivalent(&headers(&[])?));
@@ -652,8 +654,8 @@ mod tests {
     }
 
     #[test]
-    fn comparator_can_borrow_headers_and_has_identity_equality(
-    ) -> Result<(), BoxError> {
+    fn comparator_can_borrow_headers_and_has_identity_equality()
+    -> Result<(), BoxError> {
         let trigger = CloseTriggerFrame::new_with_comparator(0, |frame| {
             frame
                 .as_enriched_headers()
@@ -663,15 +665,19 @@ mod tests {
         });
         assert_eq!(trigger, trigger.clone());
         assert_ne!(trigger, CloseTriggerFrame::new_with_comparator(0, |_| true));
-        assert!(trigger
-            .is_equivalent(&headers(&[(b"cookie", b"SomeRandomCookie1234")])?));
+        assert!(
+            trigger.is_equivalent(&headers(&[(
+                b"cookie",
+                b"SomeRandomCookie1234"
+            )])?)
+        );
         assert!(!trigger.is_equivalent(&headers(&[(b"cookie", &[255])])?));
         Ok(())
     }
 
     #[test]
-    fn serialization_keeps_frame_names_and_bounded_payloads(
-    ) -> Result<(), BoxError> {
+    fn serialization_keeps_frame_names_and_bounded_payloads()
+    -> Result<(), BoxError> {
         let data = H3iFrame::from(Frame::Data {
             payload: vec![0x57; super::MAX_SERIALIZED_BUFFER_LEN + 1],
         });

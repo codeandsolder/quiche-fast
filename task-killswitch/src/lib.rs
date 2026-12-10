@@ -32,9 +32,9 @@ use tokio::task::AbortHandle;
 use tokio::task::Id;
 
 use std::future::Future;
+use std::sync::LazyLock;
 use std::sync::atomic::AtomicBool;
 use std::sync::atomic::Ordering;
-use std::sync::LazyLock;
 
 /// Drop guard for task removal. If a task panics, this makes sure
 /// it is removed from [`ActiveTasks`] properly.
@@ -146,7 +146,7 @@ impl TaskKillswitch {
         });
     }
 
-    fn killed(&self) -> impl Future<Output = ()> + Send + 'static {
+    fn killed(&self) -> impl Future<Output = ()> + Send + 'static + use<> {
         let mut signal = self.all_killed.clone();
         async move {
             let _ = signal.changed().await;

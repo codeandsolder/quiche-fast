@@ -28,17 +28,17 @@
 //! A single image file containing a view of pending vs. in-flight requests
 
 use crate::datastore::Datastore;
-use crate::plots::chart_label_style;
-use crate::plots::chart_title_style;
-use crate::plots::colors;
-use crate::plots::fallible::checked_time_range;
-use crate::plots::fallible::invalid_chart;
 use crate::plots::ChartConfig;
 use crate::plots::ChartMargin;
 use crate::plots::ChartOutputType;
 use crate::plots::ChartSize;
 use crate::plots::ClampParams;
 use crate::plots::PlotColors;
+use crate::plots::chart_label_style;
+use crate::plots::chart_title_style;
+use crate::plots::colors;
+use crate::plots::fallible::checked_time_range;
+use crate::plots::fallible::invalid_chart;
 use crate::request_stub::HttpRequestStub;
 use crate::seriesstore::SeriesStore;
 use plotters::prelude::ChartBuilder;
@@ -67,7 +67,7 @@ struct PendingInterval {
     in_flight: u64,
 }
 
-fn request_times(request: &HttpRequestStub) -> impl Iterator<Item = f64> {
+fn request_times(request: &HttpRequestStub) -> impl Iterator<Item = f64> + use<> {
     [
         request.time_discovery,
         request.request_headers_time(),
@@ -327,8 +327,8 @@ mod tests {
     use crate::request_stub::HttpRequestStub;
 
     #[test]
-    fn sparse_request_occupancy_uses_event_intervals_not_millisecond_samples(
-    ) -> Result<(), Box<dyn Error>> {
+    fn sparse_request_occupancy_uses_event_intervals_not_millisecond_samples()
+    -> Result<(), Box<dyn Error>> {
         let mut ds = Datastore::default();
         ds.http_requests.insert(1, HttpRequestStub {
             time_discovery: Some(1.0),
@@ -379,8 +379,8 @@ mod tests {
     }
 
     #[test]
-    fn events_at_signed_zero_are_grouped_without_merging_distinct_times(
-    ) -> Result<(), Box<dyn Error>> {
+    fn events_at_signed_zero_are_grouped_without_merging_distinct_times()
+    -> Result<(), Box<dyn Error>> {
         let mut ds = Datastore::default();
         ds.http_requests.insert(1, HttpRequestStub {
             time_discovery: Some(-0.0),
@@ -411,8 +411,8 @@ mod tests {
     }
 
     #[test]
-    fn finite_horizon_clips_active_requests_and_checks_future_lifecycles(
-    ) -> Result<(), Box<dyn Error>> {
+    fn finite_horizon_clips_active_requests_and_checks_future_lifecycles()
+    -> Result<(), Box<dyn Error>> {
         let mut ds = Datastore::default();
         ds.http_requests.insert(1, HttpRequestStub {
             time_discovery: Some(1.0),
@@ -463,8 +463,8 @@ mod tests {
     }
 
     #[test]
-    fn unfinished_request_with_headers_beyond_horizon_remains_pending(
-    ) -> Result<(), Box<dyn Error>> {
+    fn unfinished_request_with_headers_beyond_horizon_remains_pending()
+    -> Result<(), Box<dyn Error>> {
         let mut ds = Datastore::default();
         ds.http_requests.insert(1, HttpRequestStub {
             time_discovery: Some(2.0),
@@ -481,8 +481,8 @@ mod tests {
     }
 
     #[test]
-    fn server_occupancy_uses_received_request_headers_and_response_terminal_time(
-    ) -> Result<(), Box<dyn Error>> {
+    fn server_occupancy_uses_received_request_headers_and_response_terminal_time()
+    -> Result<(), Box<dyn Error>> {
         use crate::datastore::RequestActor;
         use crate::datastore::VantagePoint;
         let mut ds = Datastore {
@@ -618,8 +618,8 @@ mod tests {
     }
 
     #[test]
-    fn empty_pending_png_and_failed_output_are_reported(
-    ) -> Result<(), Box<dyn Error>> {
+    fn empty_pending_png_and_failed_output_are_reported()
+    -> Result<(), Box<dyn Error>> {
         let ss = SeriesStore::default();
         let ds = Datastore::default();
         let params = PendingPlotParams {

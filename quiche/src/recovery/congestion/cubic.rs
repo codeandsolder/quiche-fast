@@ -36,13 +36,13 @@ use std::cmp;
 use std::time::Duration;
 use std::time::Instant;
 
-use super::rtt::RttStats;
 use super::Acked;
 use super::Sent;
+use super::rtt::RttStats;
 
-use super::reno;
 use super::Congestion;
 use super::CongestionControlOps;
+use super::reno;
 use crate::recovery::MINIMUM_WINDOW_PACKETS;
 
 pub static CUBIC: CongestionControlOps = CongestionControlOps {
@@ -120,8 +120,8 @@ impl Window {
     }
 
     fn add_curve(self, mss: usize, coefficient: f64) -> Self {
-        use crate::scale::scale_wide;
         use crate::scale::Rounding;
+        use crate::scale::scale_wide;
         let magnitude = coefficient.abs() * 4_294_967_296.0;
         let mss = u64::try_from(mss).unwrap_or(u64::MAX);
         if coefficient < 0.0 {
@@ -903,8 +903,8 @@ mod tests {
     }
 
     #[test]
-    fn cubic_rollback_restores_full_curve_once(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn cubic_rollback_restores_full_curve_once()
+    -> Result<(), Box<dyn std::error::Error>> {
         let mut sender = test_sender();
         let size = sender.max_datagram_size;
         let cwnd = 20 * size;

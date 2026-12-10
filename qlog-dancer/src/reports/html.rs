@@ -28,11 +28,11 @@
 
 use tabled::Table;
 
+use crate::AppConfig;
+use crate::LogFileParseResult;
 use crate::create_file_recursive;
 use crate::reports::events::event_list as build_event_list;
 use crate::reports::text::request_timing_table;
-use crate::AppConfig;
-use crate::LogFileParseResult;
 use std::io::Write;
 
 const HTML_INCLUDES: &str = r#"
@@ -473,7 +473,9 @@ fn render_table(
     table: tabled::builder::Builder, id: Option<&str>, kind: TableKind,
 ) -> String {
     let rows = Vec::<Vec<String>>::from(table);
-    let mut output = String::from("<table class=\"log-dancer-table cell-border hover compact order-column\"");
+    let mut output = String::from(
+        "<table class=\"log-dancer-table cell-border hover compact order-column\"",
+    );
     if let Some(id) = id {
         output.push_str(" id=\"");
         append_escaped(&mut output, id);
@@ -567,11 +569,11 @@ pub fn event_list(
 
 #[cfg(test)]
 mod report_event_html_tests {
-    use super::event_list_html_from_table;
-    use super::render_table;
     use super::RowClassifier;
     use super::RowColor;
     use super::TableKind;
+    use super::event_list_html_from_table;
+    use super::render_table;
     use crate::reports::events::event_list as build_event_list;
     use qlog::events::EventImportance;
     use qlog::events::JsonEvent;
@@ -714,8 +716,8 @@ mod report_event_html_tests {
     }
 
     #[test]
-    fn escapes_user_supplied_event_details_and_preserves_unicode(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn escapes_user_supplied_event_details_and_preserves_unicode()
+    -> Result<(), Box<dyn std::error::Error>> {
         let record = Event::Json(JsonEvent {
             time: 1.0,
             importance: EventImportance::default(),

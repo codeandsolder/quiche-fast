@@ -29,9 +29,9 @@
 use quiche::ConnectionError;
 use quiche::PathStats;
 use quiche::Stats;
+use serde::Serialize;
 use serde::ser::SerializeStruct;
 use serde::ser::Serializer;
-use serde::Serialize;
 use std::collections::HashMap;
 
 use crate::frame::CloseTriggerFrame;
@@ -487,11 +487,11 @@ mod tests {
     use crate::frame::CloseTriggerFrame;
     use crate::frame::H3iFrame;
     use crate::quiche;
-    use quiche::h3::frame::Frame;
     use quiche::h3::Header;
+    use quiche::h3::frame::Frame;
+    use std::sync::Arc;
     use std::sync::atomic::AtomicUsize;
     use std::sync::atomic::Ordering;
-    use std::sync::Arc;
 
     fn headers() -> Result<H3iFrame, BoxError> {
         Ok(H3iFrame::try_from(vec![Header::new(b"hello", b"world")])?)
@@ -505,8 +505,8 @@ mod tests {
     }
 
     #[test]
-    fn stream_lookup_checks_requested_frame_and_borrows_storage(
-    ) -> Result<(), BoxError> {
+    fn stream_lookup_checks_requested_frame_and_borrows_storage()
+    -> Result<(), BoxError> {
         let h = headers()?;
         let d = data();
         let missing = Frame::Data {
@@ -532,8 +532,8 @@ mod tests {
     }
 
     #[test]
-    fn trigger_frames_are_consumed_one_at_a_time_on_the_right_stream(
-    ) -> Result<(), BoxError> {
+    fn trigger_frames_are_consumed_one_at_a_time_on_the_right_stream()
+    -> Result<(), BoxError> {
         let h = headers()?;
         let d = data();
         let pending = vec![
@@ -578,8 +578,8 @@ mod tests {
     }
 
     #[test]
-    fn summary_serialization_does_not_expose_resumption_secrets(
-    ) -> Result<(), BoxError> {
+    fn summary_serialization_does_not_expose_resumption_secrets()
+    -> Result<(), BoxError> {
         let mut summary = ConnectionSummary::default();
         summary.conn_close_details.session = Some(b"private session".to_vec());
         let serialized = serde_json::to_value(&summary)?;

@@ -25,9 +25,9 @@
 // SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 //! QUIC and HTTP/3 errors for the h3i client.
-use inquire::error::InquireResult;
 use inquire::Select;
 use inquire::Text;
+use inquire::error::InquireResult;
 use qlog::events::quic::ErrorSpace;
 
 use super::parse_named_varint;
@@ -118,16 +118,16 @@ pub(super) fn prompt_transport_or_app_error() -> InquireResult<(ErrorSpace, u64)
 
 #[cfg(test)]
 mod tests {
+    use super::APPLICATION_CODES;
+    use super::TRANSPORT_CODES;
     use super::parse_named_varint;
     use super::suggest_named_varint;
     use super::validate_named_varint;
-    use super::APPLICATION_CODES;
-    use super::TRANSPORT_CODES;
     use inquire::validator::Validation;
 
     #[test]
-    fn all_named_codes_are_valid_and_suggested(
-    ) -> Result<(), inquire::InquireError> {
+    fn all_named_codes_are_valid_and_suggested()
+    -> Result<(), inquire::InquireError> {
         for codes in [TRANSPORT_CODES, APPLICATION_CODES] {
             for &(name, code) in codes {
                 assert_eq!(parse_named_varint(name, codes)?, code);
@@ -135,16 +135,20 @@ mod tests {
                     validate_named_varint(name, codes),
                     Validation::Valid
                 ));
-                assert!(suggest_named_varint(name, codes)
-                    .iter()
-                    .any(|label| label == name));
+                assert!(
+                    suggest_named_varint(name, codes)
+                        .iter()
+                        .any(|label| label == name)
+                );
             }
         }
         assert_eq!(
             parse_named_varint("H3_DATAGRAM_ERROR", APPLICATION_CODES)?,
             0x33
         );
-        assert!(parse_named_varint("H3_DATAGRAM_ERROR", TRANSPORT_CODES).is_err());
+        assert!(
+            parse_named_varint("H3_DATAGRAM_ERROR", TRANSPORT_CODES).is_err()
+        );
         Ok(())
     }
 }

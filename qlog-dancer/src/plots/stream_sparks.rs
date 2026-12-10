@@ -45,33 +45,33 @@ use tabled::Tabled;
 
 use crate::datastore::ApplicationProto;
 use crate::datastore::VantagePoint;
-use crate::plots::chart_label_style;
-use crate::plots::colors::PlotColors;
-use crate::plots::colors::BROWN;
-use crate::plots::colors::MUSTARD;
-use crate::plots::colors::ORANGE;
 use crate::plots::ChartConfig;
 use crate::plots::ChartMargin;
 use crate::plots::ChartOutputType;
 use crate::plots::ChartSize;
 use crate::plots::ClampParams;
+use crate::plots::chart_label_style;
+use crate::plots::colors::BROWN;
+use crate::plots::colors::MUSTARD;
+use crate::plots::colors::ORANGE;
+use crate::plots::colors::PlotColors;
 use crate::request_stub::HttpRequestStub;
+use plotters::prelude::CYAN;
 use plotters::prelude::Cartesian2d;
 use plotters::prelude::ChartBuilder;
 use plotters::prelude::ChartContext;
 use plotters::prelude::Circle;
 use plotters::prelude::DrawingArea;
 use plotters::prelude::DrawingBackend;
+use plotters::prelude::GREEN;
 use plotters::prelude::IntoTextStyle;
 use plotters::prelude::LabelAreaPosition;
 use plotters::prelude::LineSeries;
+use plotters::prelude::MAGENTA;
 use plotters::prelude::PathElement;
 use plotters::prelude::RGBColor;
 use plotters::prelude::Ranged;
 use plotters::prelude::TriangleMarker;
-use plotters::prelude::CYAN;
-use plotters::prelude::GREEN;
-use plotters::prelude::MAGENTA;
 
 use crate::datastore::Datastore;
 use crate::seriesstore::SeriesStore;
@@ -1332,6 +1332,13 @@ fn draw_request_timing_lines<DB: DrawingBackend>(
 
 #[cfg(test)]
 mod tests {
+    use super::BROWN;
+    use super::MUSTARD;
+    use super::ORANGE;
+    use super::PURPLE_500;
+    use super::SparkCaption;
+    use super::SparkPlotsParams;
+    use super::TransmissionType;
     use super::cell_origin;
     use super::format_delta;
     use super::plot_sparks;
@@ -1340,13 +1347,6 @@ mod tests {
     use super::stream_y_max;
     use super::time_range;
     use super::visible_stream_ids;
-    use super::SparkCaption;
-    use super::SparkPlotsParams;
-    use super::TransmissionType;
-    use super::BROWN;
-    use super::MUSTARD;
-    use super::ORANGE;
-    use super::PURPLE_500;
     use crate::datastore::ApplicationProto;
     use crate::datastore::Datastore;
     use crate::datastore::VantagePoint;
@@ -1457,8 +1457,8 @@ mod tests {
     }
 
     #[test]
-    fn captions_tolerate_absent_timing_data(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn captions_tolerate_absent_timing_data()
+    -> Result<(), Box<dyn std::error::Error>> {
         let req = HttpRequestStub::default();
         if let SparkCaption::RequestAtClient {
             duration_tx_hdr_rx_hdr,
@@ -1599,8 +1599,8 @@ mod tests {
     }
 
     #[test]
-    fn spark_output_initialization_is_ordered_and_short_circuits_on_error(
-    ) -> Result<(), &'static str> {
+    fn spark_output_initialization_is_ordered_and_short_circuits_on_error()
+    -> Result<(), &'static str> {
         let outputs = super::SparkOutputs {
             download: super::SparkPair {
                 absolute: 1_u8,
@@ -1751,8 +1751,8 @@ mod tests {
     }
 
     #[test]
-    fn chart_ranges_account_for_out_of_order_samples_and_invalid_times(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn chart_ranges_account_for_out_of_order_samples_and_invalid_times()
+    -> Result<(), Box<dyn std::error::Error>> {
         assert_eq!(time_range([9.0, 1.0, 4.0], None, None)?, 1.0..9.0);
         assert_eq!(time_range([9.0, 1.0], Some(2.0), Some(8.0))?, 2.0..8.0);
         assert_eq!(time_range([], None, None)?, 0.0..1.0);
@@ -1777,8 +1777,8 @@ mod tests {
     }
 
     #[test]
-    fn grid_origins_do_not_wrap_and_follow_row_and_column_order(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn grid_origins_do_not_wrap_and_follow_row_and_column_order()
+    -> Result<(), Box<dyn std::error::Error>> {
         let params = SparkPlotsParams {
             sparks_per_row: 2,
             ..SparkPlotsParams::default()
@@ -1791,8 +1791,8 @@ mod tests {
     }
 
     #[test]
-    fn grid_reserves_legend_and_contains_every_plot(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn grid_reserves_legend_and_contains_every_plot()
+    -> Result<(), Box<dyn std::error::Error>> {
         for captions_on_top in [false, true] {
             for streams in [0_usize, 1, 2, 3, 7, 12] {
                 let params = SparkPlotsParams {
@@ -1829,8 +1829,8 @@ mod tests {
     }
 
     #[test]
-    fn http2_upload_credit_axis_handles_negative_and_zero_values(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn http2_upload_credit_axis_handles_negative_and_zero_values()
+    -> Result<(), Box<dyn std::error::Error>> {
         let output_dir = OutputDir::new()?;
         let mut series = SeriesStore::default();
         series
@@ -1874,8 +1874,8 @@ mod tests {
     }
 
     #[test]
-    fn png_layout_preserves_upload_only_streams_and_shared_slots(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn png_layout_preserves_upload_only_streams_and_shared_slots()
+    -> Result<(), Box<dyn std::error::Error>> {
         let output_dir = OutputDir::new()?;
         let mut series = SeriesStore {
             sent_x_min: 0.0,
@@ -1939,8 +1939,8 @@ mod tests {
     }
 
     #[test]
-    fn http2_server_can_render_both_directions_and_empty_series(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn http2_server_can_render_both_directions_and_empty_series()
+    -> Result<(), Box<dyn std::error::Error>> {
         let output_dir = OutputDir::new()?;
         let mut series = SeriesStore {
             sent_x_min: 0.0,
@@ -1988,8 +1988,8 @@ mod tests {
     }
 
     #[test]
-    fn failed_output_directory_creation_is_reported(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn failed_output_directory_creation_is_reported()
+    -> Result<(), Box<dyn std::error::Error>> {
         let output_dir = OutputDir::new()?;
         let blocked = output_dir.0.join("file-not-directory");
         std::fs::write(&blocked, b"block creation")?;

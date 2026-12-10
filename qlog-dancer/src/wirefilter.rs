@@ -24,9 +24,9 @@
 // NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 // SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+use qlog::events::EventData;
 use qlog::events::http3::Http3Frame;
 use qlog::events::quic::QuicFrame;
-use qlog::events::EventData;
 use qlog::reader::Event;
 use std::iter::FromIterator;
 use wirefilter::ExecutionContext;
@@ -58,7 +58,10 @@ impl std::fmt::Display for FilterError {
                     "stream ID {id} cannot be represented by a filter integer"
                 )
             },
-            Self::InvalidQuarterStreamId(id) => write!(f, "quarter stream ID {id} cannot be represented by a filter integer"),
+            Self::InvalidQuarterStreamId(id) => write!(
+                f,
+                "quarter stream ID {id} cannot be represented by a filter integer"
+            ),
             Self::Execution(error) =>
                 write!(f, "qlog filter execution failed: {error}"),
             Self::EventEncoding(error) =>
@@ -232,14 +235,14 @@ pub fn filter_sqlog_events(
 }
 #[cfg(test)]
 mod tests {
-    use super::filter_sqlog_events;
     use super::FilterError;
-    use qlog::events::http3;
-    use qlog::events::quic;
+    use super::filter_sqlog_events;
     use qlog::events::Event as NativeEvent;
     use qlog::events::EventData;
     use qlog::events::EventImportance;
     use qlog::events::JsonEvent;
+    use qlog::events::http3;
+    use qlog::events::quic;
     use qlog::reader::Event;
 
     fn native(data: EventData) -> Event {
@@ -287,8 +290,8 @@ mod tests {
     }
 
     #[test]
-    fn stream_filter_preserves_order_and_complete_records(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn stream_filter_preserves_order_and_complete_records()
+    -> Result<(), Box<dyn std::error::Error>> {
         let events = vec![
             sent(&[1, 2, 3, 4, 5]),
             sent(&[0, 100, 200, 300, 400]),
@@ -367,8 +370,8 @@ mod tests {
     }
 
     #[test]
-    fn all_stream_frame_variants_and_event_containers_are_filterable(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn all_stream_frame_variants_and_event_containers_are_filterable()
+    -> Result<(), Box<dyn std::error::Error>> {
         for frame in stream_frames(40) {
             let is_stream = !matches!(frame, quic::QuicFrame::Ping { .. });
             let events = frame_events(vec![frame]);
@@ -382,8 +385,8 @@ mod tests {
     }
 
     #[test]
-    fn all_explicit_stream_references_are_filterable(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn all_explicit_stream_references_are_filterable()
+    -> Result<(), Box<dyn std::error::Error>> {
         let id = 40;
         let priority = http3::Http3Frame::PriorityUpdate {
             stream_id: Some(id),

@@ -33,26 +33,26 @@ use tokio::sync::mpsc;
 
 use datagram_socket::DatagramSocketSend;
 use datagram_socket::MAX_DATAGRAM_SIZE;
+use qlog::writer::QlogCompression;
 use qlog::writer::make_qlog_writer_from_path;
 use qlog::writer::qlog_file_name;
-use qlog::writer::QlogCompression;
 use quiche::ConnectionId;
 use quiche::Header;
+use quiche::MIN_CLIENT_INITIAL_LEN;
 use quiche::RetryConnectionIds;
 use quiche::Type as PacketType;
-use quiche::MIN_CLIENT_INITIAL_LEN;
 use task_killswitch::spawn_with_killswitch;
 
-use crate::metrics::labels;
+use crate::QuicResultExt;
 use crate::metrics::Metrics;
+use crate::metrics::labels;
+use crate::quic::Incoming;
 use crate::quic::addr_validation_token::AddrValidationTokenManager;
 use crate::quic::connection::SharedConnectionIdGenerator;
-use crate::quic::io::gso::send_packets_before;
 use crate::quic::io::gso::PacketSend;
+use crate::quic::io::gso::send_packets_before;
 use crate::quic::router::NewConnection;
-use crate::quic::Incoming;
 use crate::socket::SocketCapabilities;
-use crate::QuicResultExt;
 
 use super::InitialPacketHandler;
 
@@ -253,7 +253,7 @@ impl<M: Metrics> ConnectionAcceptor<M> {
         )
         .into_io()?;
 
-        let token = manager.gen(&hdr.dcid, incoming.peer_addr)?;
+        let token = manager.generate(&hdr.dcid, incoming.peer_addr)?;
 
         self.handshake_reply(incoming, move |buf| {
             quiche::retry(&hdr.scid, &hdr.dcid, &scid, &token, hdr.version, buf)
@@ -388,8 +388,8 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn stateless_reply_inherits_ipv4_socket_dscp(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    async fn stateless_reply_inherits_ipv4_socket_dscp()
+    -> Result<(), Box<dyn std::error::Error>> {
         for dscp in [34, 0] {
             check_stateless_reply_inherits_socket_dscp("127.0.0.1:0", dscp)
                 .await?;
@@ -398,8 +398,8 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn stateless_reply_inherits_ipv6_socket_dscp(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    async fn stateless_reply_inherits_ipv6_socket_dscp()
+    -> Result<(), Box<dyn std::error::Error>> {
         for dscp in [34, 0] {
             check_stateless_reply_inherits_socket_dscp("[::1]:0", dscp).await?;
         }
@@ -411,8 +411,8 @@ mod tests {
 mod initial_size_tests {
     use super::*;
 
-    use crate::metrics::labels::QuicInvalidInitialPacketError;
     use crate::metrics::DefaultMetrics;
+    use crate::metrics::labels::QuicInvalidInitialPacketError;
     use crate::quic::connection::SimpleConnectionIdGenerator;
     use crate::quic::router::initial_packet_error_type;
 
@@ -435,8 +435,8 @@ mod initial_size_tests {
         dgram
     }
 
-    async fn acceptor(
-    ) -> io::Result<(ConnectionAcceptor<DefaultMetrics>, SocketAddr)> {
+    async fn acceptor()
+    -> io::Result<(ConnectionAcceptor<DefaultMetrics>, SocketAddr)> {
         acceptor_with_generator(Arc::new(SimpleConnectionIdGenerator), false)
             .await
     }
@@ -466,8 +466,8 @@ mod initial_size_tests {
     }
 
     #[tokio::test]
-    async fn stateless_reply_backpressure_skips_generation_when_queue_is_full(
-    ) -> crate::QuicResult<()> {
+    async fn stateless_reply_backpressure_skips_generation_when_queue_is_full()
+    -> crate::QuicResult<()> {
         let socket = Arc::new(UdpSocket::bind("127.0.0.1:0").await?);
         let local_addr = socket.local_addr()?;
         let peer = UdpSocket::bind("127.0.0.1:0").await?;
@@ -534,8 +534,8 @@ mod initial_size_tests {
     }
 
     #[tokio::test]
-    async fn short_initial_dgram_is_dropped_without_reply(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    async fn short_initial_dgram_is_dropped_without_reply()
+    -> Result<(), Box<dyn std::error::Error>> {
         for gro in [
             None,
             std::num::NonZeroUsize::new(MIN_CLIENT_INITIAL_LEN - 1),
@@ -566,12 +566,11 @@ mod initial_size_tests {
             );
 
             let mut out = [0u8; MAX_DATAGRAM_SIZE];
-            assert!(timeout(
-                Duration::from_millis(200),
-                peer.recv_from(&mut out)
-            )
-            .await
-            .is_err());
+            assert!(
+                timeout(Duration::from_millis(200), peer.recv_from(&mut out))
+                    .await
+                    .is_err()
+            );
         }
         Ok(())
     }
@@ -594,8 +593,8 @@ mod initial_size_tests {
     }
 
     #[tokio::test]
-    async fn cid_failure_is_returned_for_retry_and_direct_accept(
-    ) -> crate::QuicResult<()> {
+    async fn cid_failure_is_returned_for_retry_and_direct_accept()
+    -> crate::QuicResult<()> {
         for disable_validation in [false, true] {
             for length in [
                 None,
@@ -630,20 +629,22 @@ mod initial_size_tests {
                     );
                 }
                 let mut output = [0u8; MAX_DATAGRAM_SIZE];
-                assert!(timeout(
-                    Duration::from_millis(100),
-                    peer.recv_from(&mut output)
-                )
-                .await
-                .is_err());
+                assert!(
+                    timeout(
+                        Duration::from_millis(100),
+                        peer.recv_from(&mut output)
+                    )
+                    .await
+                    .is_err()
+                );
             }
         }
         Ok(())
     }
 
     #[tokio::test]
-    async fn missing_initial_token_is_rejected_without_reply(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    async fn missing_initial_token_is_rejected_without_reply()
+    -> Result<(), Box<dyn std::error::Error>> {
         let (mut acceptor, local_addr) = acceptor().await?;
         let peer = UdpSocket::bind("127.0.0.1:0").await?;
         let mut config = quiche::Config::new(quiche::PROTOCOL_VERSION)?;
@@ -671,8 +672,8 @@ mod initial_size_tests {
     }
 
     #[tokio::test]
-    async fn invalid_reply_length_is_rejected_before_spawning(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    async fn invalid_reply_length_is_rejected_before_spawning()
+    -> Result<(), Box<dyn std::error::Error>> {
         let (acceptor, local_addr) = acceptor().await?;
         let peer = UdpSocket::bind("127.0.0.1:0").await?;
         let (incoming, _) = incoming(
@@ -689,8 +690,8 @@ mod initial_size_tests {
     }
 
     #[tokio::test]
-    async fn full_size_initial_dgram_gets_retry(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    async fn full_size_initial_dgram_gets_retry()
+    -> Result<(), Box<dyn std::error::Error>> {
         let (mut acceptor, local_addr) = acceptor().await?;
         let peer = UdpSocket::bind("127.0.0.1:0").await?;
         let mut config = quiche::Config::new(quiche::PROTOCOL_VERSION)?;
@@ -701,9 +702,11 @@ mod initial_size_tests {
             local_addr,
         )?;
 
-        assert!(acceptor
-            .handle_initials(incoming, hdr, &mut config)?
-            .is_none());
+        assert!(
+            acceptor
+                .handle_initials(incoming, hdr, &mut config)?
+                .is_none()
+        );
 
         let mut out = [0u8; MAX_DATAGRAM_SIZE];
         let (len, _) =

@@ -32,15 +32,15 @@ use std::ops::Add;
 use std::time::Duration;
 use std::time::Instant;
 
-use crate::recovery::gcongestion::bbr::BandwidthSampler;
-use crate::recovery::gcongestion::bbr2::Params;
 use crate::recovery::gcongestion::Bandwidth;
 use crate::recovery::gcongestion::Lost;
+use crate::recovery::gcongestion::bbr::BandwidthSampler;
+use crate::recovery::gcongestion::bbr2::Params;
 
-use super::rtt_jump_detector::RttJumpDetector;
 use super::Acked;
 use super::BBRv2CongestionEvent;
 use super::BwLoMode;
+use super::rtt_jump_detector::RttJumpDetector;
 
 #[cfg(test)]
 pub(super) const DEFAULT_MSS: usize = 1300;
@@ -814,8 +814,8 @@ impl BBRv2NetworkModel {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::recovery::gcongestion::bbr2::DEFAULT_PARAMS;
     use crate::recovery::gcongestion::BbrRttJumpDetector;
+    use crate::recovery::gcongestion::bbr2::DEFAULT_PARAMS;
 
     #[test]
     fn bandwidth_delay_product_preserves_width() {

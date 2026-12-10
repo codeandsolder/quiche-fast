@@ -1215,7 +1215,14 @@ impl std::fmt::Debug for PathStats {
         write!(
             f,
             "recv={} sent={} lost={} retrans={} rtt={:?} min_rtt={:?} rttvar={:?} cwnd={}",
-            self.recv, self.sent, self.lost, self.retrans, self.rtt, self.min_rtt, self.rttvar, self.cwnd,
+            self.recv,
+            self.sent,
+            self.lost,
+            self.retrans,
+            self.rtt,
+            self.min_rtt,
+            self.rttvar,
+            self.cwnd,
         )?;
 
         write!(
@@ -1237,18 +1244,18 @@ impl std::fmt::Debug for PathStats {
 
 #[cfg(test)]
 mod tests {
-    use crate::rand;
-    use crate::test_utils;
     use crate::DEFAULT_MAX_PATH_CHALLENGE_RX_QUEUE_LEN;
     use crate::MIN_CLIENT_INITIAL_LEN;
+    use crate::rand;
+    use crate::test_utils;
 
     use crate::Config;
 
     use super::*;
 
     #[test]
-    fn validation_attempt_abandonment_discards_probe_history_and_rearms_event(
-    ) -> Result<()> {
+    fn validation_attempt_abandonment_discards_probe_history_and_rearms_event()
+    -> Result<()> {
         let recovery = recovery::RecoveryConfig::default();
         let local = SocketAddr::from(([127, 0, 0, 1], 1234));
         let old_peer = SocketAddr::from(([127, 0, 0, 1], 4321));
@@ -1470,21 +1477,25 @@ mod tests {
         }
         let busy_peer = if superseded { peers[0] } else { peers[1] };
         let idle_peer = if superseded { peers[1] } else { peers[2] };
-        assert!(paths
-            .get(
-                paths
-                    .path_id_from_addrs(&(local, busy_peer))
-                    .ok_or(Error::InvalidState)?
-            )?
-            .probing_required());
-        if !both_busy {
-            assert!(!paths
+        assert!(
+            paths
                 .get(
                     paths
-                        .path_id_from_addrs(&(local, idle_peer))
+                        .path_id_from_addrs(&(local, busy_peer))
                         .ok_or(Error::InvalidState)?
                 )?
-                .probing_required());
+                .probing_required()
+        );
+        if !both_busy {
+            assert!(
+                !paths
+                    .get(
+                        paths
+                            .path_id_from_addrs(&(local, idle_peer))
+                            .ok_or(Error::InvalidState)?
+                    )?
+                    .probing_required()
+            );
         }
 
         let incoming = Path::new(local, peers[3], &recovery, 4, false, None);
@@ -1768,8 +1779,8 @@ mod tests {
     }
 
     #[test]
-    fn pmtud_probe_requires_validated_path_without_pending_validation(
-    ) -> Result<()> {
+    fn pmtud_probe_requires_validated_path_without_pending_validation()
+    -> Result<()> {
         let mut path = pmtud_test_path(false)?;
 
         assert_eq!(path.pmtu_probe_size(true, 1400, false), None);
@@ -1800,11 +1811,12 @@ mod tests {
         path.recovery
             .inc_loss_probes(crate::packet::Epoch::Application);
 
-        assert!(path
-            .pmtud
-            .as_ref()
-            .ok_or(Error::InvalidState)?
-            .should_probe());
+        assert!(
+            path.pmtud
+                .as_ref()
+                .ok_or(Error::InvalidState)?
+                .should_probe()
+        );
         assert_eq!(path.pmtu_probe_size(true, 1400, false), None);
         Ok(())
     }

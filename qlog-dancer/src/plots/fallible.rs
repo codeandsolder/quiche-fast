@@ -30,8 +30,8 @@ use super::ChartMargin;
 use super::ChartSize;
 use super::ClampParams;
 use super::PlotColors;
-use plotters::coord::ranged1d::ValueFormatter;
 use plotters::coord::Shift;
+use plotters::coord::ranged1d::ValueFormatter;
 use plotters::drawing::DrawingArea;
 use plotters::drawing::DrawingAreaErrorKind;
 use plotters::prelude::*;
@@ -257,8 +257,8 @@ pub(in crate::plots) mod test_support {
 mod tests {
     use super::*;
     #[test]
-    fn bounded_time_ranges_accept_empty_and_equal_time_but_reject_invalid_clamps(
-    ) -> Result<(), Box<dyn Error>> {
+    fn bounded_time_ranges_accept_empty_and_equal_time_but_reject_invalid_clamps()
+    -> Result<(), Box<dyn Error>> {
         assert_eq!(
             checked_time_range(0.0, 0.0, &ClampParams::default())?,
             -1.0..1.0
@@ -267,21 +267,27 @@ mod tests {
             checked_time_range(1.0, 10.0, &ClampParams::default())?,
             1.0..10.0
         );
-        assert!(checked_time_range(1.0, 10.0, &ClampParams {
-            start: Some(20.0),
-            ..ClampParams::default()
-        })
-        .is_err());
-        assert!(checked_time_range(1.0, 10.0, &ClampParams {
-            end: Some(f64::NAN),
-            ..ClampParams::default()
-        })
-        .is_err());
-        assert!(checked_time_range(1.0, 10.0, &ClampParams {
-            start: Some(f64::INFINITY),
-            ..ClampParams::default()
-        })
-        .is_err());
+        assert!(
+            checked_time_range(1.0, 10.0, &ClampParams {
+                start: Some(20.0),
+                ..ClampParams::default()
+            })
+            .is_err()
+        );
+        assert!(
+            checked_time_range(1.0, 10.0, &ClampParams {
+                end: Some(f64::NAN),
+                ..ClampParams::default()
+            })
+            .is_err()
+        );
+        assert!(
+            checked_time_range(1.0, 10.0, &ClampParams {
+                start: Some(f64::INFINITY),
+                ..ClampParams::default()
+            })
+            .is_err()
+        );
         assert!(
             checked_time_range(f64::NAN, 0.0, &ClampParams::default()).is_err()
         );

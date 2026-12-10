@@ -25,8 +25,8 @@
 // SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 use std::borrow::Cow;
-use std::collections::btree_map::Entry;
 use std::collections::BTreeMap;
+use std::collections::btree_map::Entry;
 
 use crate::datastore::StreamAccess;
 
@@ -51,10 +51,22 @@ pub enum TrackerError {
 impl std::fmt::Display for TrackerError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::StreamEndOverflow { stream_id, offset, length } =>
-                write!(f, "stream {stream_id} end offset overflows: {offset} + {length}"),
-            Self::RunningSumOverflow { stream_id, total, increment } =>
-                write!(f, "stream {stream_id} cumulative tracker total overflows: {total} + {increment}"),
+            Self::StreamEndOverflow {
+                stream_id,
+                offset,
+                length,
+            } => write!(
+                f,
+                "stream {stream_id} end offset overflows: {offset} + {length}"
+            ),
+            Self::RunningSumOverflow {
+                stream_id,
+                total,
+                increment,
+            } => write!(
+                f,
+                "stream {stream_id} cumulative tracker total overflows: {total} + {increment}"
+            ),
         }
     }
 }
@@ -469,8 +481,8 @@ mod tests {
     }
 
     #[test]
-    fn quic_credit_counts_offsets_resets_and_not_retransmissions(
-    ) -> Result<(), TrackerError> {
+    fn quic_credit_counts_offsets_resets_and_not_retransmissions()
+    -> Result<(), TrackerError> {
         use super::QuicStreamObservation;
         use super::QuicStreamTracker;
         let mut tracker = QuicStreamTracker::default();
@@ -576,8 +588,8 @@ mod tests {
     }
 
     #[test]
-    fn chronological_totals_apply_initial_credit_only_to_observed_streams(
-    ) -> Result<(), TrackerError> {
+    fn chronological_totals_apply_initial_credit_only_to_observed_streams()
+    -> Result<(), TrackerError> {
         let mut maxima = StreamMaxTracker::default();
         let mut buffers = StreamBufferTracker::default();
         for (id, time, extent, initial) in [
@@ -617,8 +629,8 @@ mod tests {
     }
 
     #[test]
-    fn zero_observations_are_distinct_from_unknown_streams(
-    ) -> Result<(), TrackerError> {
+    fn zero_observations_are_distinct_from_unknown_streams()
+    -> Result<(), TrackerError> {
         let mut maxima = StreamMaxTracker::default();
         let mut buffers = StreamBufferTracker::default();
         assert_eq!(maxima.update(7, 0, 1.0, Some(0))?, None);
@@ -657,8 +669,8 @@ mod tests {
     }
 
     #[test]
-    fn initial_stream_credit_is_known_or_absent_and_never_regresses(
-    ) -> Result<(), TrackerError> {
+    fn initial_stream_credit_is_known_or_absent_and_never_regresses()
+    -> Result<(), TrackerError> {
         let mut tracker = StreamMaxTracker::default();
         tracker.update(0, 20, 10.0, Some(100))?;
         tracker.update(0, 30, 12.0, Some(200))?;
@@ -673,8 +685,8 @@ mod tests {
     }
 
     #[test]
-    fn late_initial_limits_replay_earlier_observations_and_preserve_raw_frames(
-    ) -> Result<(), TrackerError> {
+    fn late_initial_limits_replay_earlier_observations_and_preserve_raw_frames()
+    -> Result<(), TrackerError> {
         let mut tracker = StreamMaxTracker::default();
         tracker.update(0, 200, 10.0, None)?;
         tracker.update(4, 20, 5.0, None)?;
@@ -707,8 +719,8 @@ mod tests {
     }
 
     #[test]
-    fn initial_limit_hydration_overflow_is_transactional(
-    ) -> Result<(), TrackerError> {
+    fn initial_limit_hydration_overflow_is_transactional()
+    -> Result<(), TrackerError> {
         let mut tracker = StreamMaxTracker::default();
         tracker.update(0, 0, 1.0, None)?;
         tracker.update(4, 1, 2.0, None)?;
@@ -727,8 +739,8 @@ mod tests {
     }
 
     #[test]
-    fn buffer_history_preserves_access_offsets_and_lengths(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn buffer_history_preserves_access_offsets_and_lengths()
+    -> Result<(), Box<dyn std::error::Error>> {
         let mut tracker = StreamBufferTracker::default();
         tracker.update(
             0,
@@ -763,8 +775,8 @@ mod tests {
     }
 
     #[test]
-    fn rejects_aggregate_overflow_without_partial_state_changes(
-    ) -> Result<(), TrackerError> {
+    fn rejects_aggregate_overflow_without_partial_state_changes()
+    -> Result<(), TrackerError> {
         let mut maxima = StreamMaxTracker::default();
         let mut buffers = StreamBufferTracker::default();
         assert_eq!(
@@ -825,8 +837,8 @@ mod tests {
     }
 
     #[test]
-    fn rejects_overflowed_offsets_before_recording_history(
-    ) -> Result<(), TrackerError> {
+    fn rejects_overflowed_offsets_before_recording_history()
+    -> Result<(), TrackerError> {
         let mut tracker = StreamBufferTracker::default();
         assert_eq!(
             tracker.update(

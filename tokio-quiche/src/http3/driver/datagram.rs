@@ -285,11 +285,13 @@ mod tests {
                 assert_eq!(body.as_slice(), &payload);
             }
         }
-        assert!(h3_dgram_add_quarter_stream_id(
-            MAX_QUARTER_STREAM_ID + 1,
-            DgramBuffer::new()
-        )
-        .is_err());
+        assert!(
+            h3_dgram_add_quarter_stream_id(
+                MAX_QUARTER_STREAM_ID + 1,
+                DgramBuffer::new()
+            )
+            .is_err()
+        );
         Ok(())
     }
 

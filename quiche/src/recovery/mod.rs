@@ -28,14 +28,14 @@ use std::str::FromStr;
 use std::time::Duration;
 use std::time::Instant;
 
-use crate::frame;
-use crate::packet;
-use crate::ranges::RangeSet;
-pub use crate::recovery::bandwidth::Bandwidth;
 #[cfg(test)]
 use crate::Config;
 use crate::Error;
 use crate::Result;
+use crate::frame;
+use crate::packet;
+use crate::ranges::RangeSet;
+pub use crate::recovery::bandwidth::Bandwidth;
 
 #[cfg(feature = "qlog")]
 use qlog::events::EventData;
@@ -440,7 +440,7 @@ pub trait RecoveryOps {
 
     #[cfg(feature = "qlog")]
     fn get_updated_qlog_cc_state(&mut self, now: Instant)
-        -> Option<&'static str>;
+    -> Option<&'static str>;
 
     fn send_quantum(&self) -> usize;
 
@@ -888,12 +888,12 @@ pub enum StartupExitReason {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::CongestionControlAlgorithm;
+    use crate::DEFAULT_INITIAL_RTT;
     use crate::frame;
     use crate::packet;
     use crate::range_buf::RangeBuf;
     use crate::test_utils;
-    use crate::CongestionControlAlgorithm;
-    use crate::DEFAULT_INITIAL_RTT;
     use rstest::rstest;
     use smallvec::smallvec;
     use std::str::FromStr;
@@ -1211,12 +1211,14 @@ mod tests {
             })
             .ok_or("expected changed recovery metrics")?;
 
-        assert!(metrics
-            .maybe_update(&QlogMetrics {
-                app_limited: Some(false),
-                ..Default::default()
-            })
-            .is_none());
+        assert!(
+            metrics
+                .maybe_update(&QlogMetrics {
+                    app_limited: Some(false),
+                    ..Default::default()
+                })
+                .is_none()
+        );
 
         let event = metrics
             .maybe_update(&QlogMetrics {

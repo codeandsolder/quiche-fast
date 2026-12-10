@@ -30,14 +30,15 @@ use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::collections::HashMap;
 
-use tabled::settings::location::ByColumnName;
-use tabled::settings::object::Segment;
+use tabled::Table;
 use tabled::settings::Alignment;
 use tabled::settings::Modify;
 use tabled::settings::Remove;
 use tabled::settings::Style;
-use tabled::Table;
+use tabled::settings::location::ByColumnName;
+use tabled::settings::object::Segment;
 
+use crate::LogFileData;
 use crate::config::StatsSelection;
 use crate::config::TimingTableConfig;
 use crate::datastore::Datastore;
@@ -53,7 +54,6 @@ use crate::request_stub::SERVER_TX_FIRST_DATA_TX_LAST_DATA;
 use crate::request_stub::UPLOAD_RATE;
 use crate::request_stub::UPLOAD_TIME;
 use crate::stringify_last;
-use crate::LogFileData;
 
 pub fn request_timing_table(
     lf: &LogFileData, config: &TimingTableConfig,
@@ -319,7 +319,10 @@ fn print_quic_streams(
         let points = history.points();
         println!(
             "    stream={stream_id}, observation_count={}, first={:?}, last={:?}, credit_consumed_lower_bound={}",
-            points.len(), points.first(), points.last(), history.maximum(),
+            points.len(),
+            points.first(),
+            points.last(),
+            history.maximum(),
         );
     }
     println!(
@@ -354,18 +357,23 @@ pub fn print_flow_control(data: &[LogFileData]) {
                 &lf.datastore.received_stream_max_data_tracker,
             ),
         ] {
-            println!("  Initial {direction} connection and stream limits: connection={}, bidi_local={}, bidi_remote={}, uni={}",
+            println!(
+                "  Initial {direction} connection and stream limits: connection={}, bidi_local={}, bidi_remote={}, uni={}",
                 crate::request_stub::NaOption::new(limits.connection),
                 crate::request_stub::NaOption::new(limits.bidi_local),
                 crate::request_stub::NaOption::new(limits.bidi_remote),
-                crate::request_stub::NaOption::new(limits.uni));
+                crate::request_stub::NaOption::new(limits.uni)
+            );
             println!("  {direction} connection flow control updates");
             println!("    Time, Value");
             for (time, value) in connection {
                 println!("    {time},{value}");
             }
             for (stream_id, history) in streams.streams() {
-                println!("  {direction} stream {stream_id} flow control updates (initial limit: {})", crate::request_stub::NaOption::new(history.initial()));
+                println!(
+                    "  {direction} stream {stream_id} flow control updates (initial limit: {})",
+                    crate::request_stub::NaOption::new(history.initial())
+                );
                 println!("    Time, Value");
                 for (time, value) in history.points() {
                     println!("    {time},{value}");

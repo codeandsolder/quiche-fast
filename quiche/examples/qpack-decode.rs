@@ -37,8 +37,8 @@ use std::io::{
     self,
 };
 
-use quiche::h3::qpack;
 use quiche::h3::NameValue;
+use quiche::h3::qpack;
 
 fn main() -> Result<(), Box<dyn Error>> {
     let mut file = BufReader::new(File::open(input::one_argument("FILE")?)?);

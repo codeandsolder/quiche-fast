@@ -32,21 +32,21 @@ use quiche::ConnectionId;
 use quiche::Header;
 use quiche::RecvInfo;
 use quiche::SendInfo;
-use quiche_apps::args::server_command;
 use quiche_apps::args::Args;
 use quiche_apps::args::CommonArgs;
 use quiche_apps::args::ServerArgs;
-use quiche_apps::common::alpns;
-use quiche_apps::common::generate_cid_and_reset_token;
-use quiche_apps::common::stdout_sink;
-use quiche_apps::common::Http09Conn;
+use quiche_apps::args::server_command;
 use quiche_apps::common::Http3Conn;
+use quiche_apps::common::Http09Conn;
 use quiche_apps::common::HttpConn;
 use quiche_apps::common::PartialRequest;
 use quiche_apps::common::PartialResponse;
-use quiche_apps::sendto::detect_gso;
+use quiche_apps::common::alpns;
+use quiche_apps::common::generate_cid_and_reset_token;
+use quiche_apps::common::stdout_sink;
 use quiche_apps::sendto::DatagramBatch;
 use quiche_apps::sendto::DatagramQueue;
+use quiche_apps::sendto::detect_gso;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::collections::VecDeque;
@@ -790,8 +790,8 @@ fn set_txtime_sockopt(_: &mio::net::UdpSocket) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::BurstLimit;
-    use super::RetryTokens;
     use super::RETRY_TOKEN_LIFETIME;
+    use super::RetryTokens;
     use quiche::ConnectionId;
     use std::net::IpAddr;
     use std::net::Ipv4Addr;
@@ -820,23 +820,27 @@ mod tests {
                 Some(original.clone())
             );
             assert!(tokens.validate_at(ip, &retry, &token, 9).is_none());
-            assert!(tokens
-                .validate_at(ip, &retry, &token, 11 + RETRY_TOKEN_LIFETIME)
-                .is_none());
+            assert!(
+                tokens
+                    .validate_at(ip, &retry, &token, 11 + RETRY_TOKEN_LIFETIME)
+                    .is_none()
+            );
             assert!(tokens.validate_at(ip, &other, &token, 10).is_none());
             assert!(foreign.validate_at(ip, &retry, &token, 10).is_none());
-            assert!(tokens
-                .validate_at(
-                    IpAddr::V4(Ipv4Addr::UNSPECIFIED),
-                    &retry,
-                    &token,
-                    10
-                )
-                .is_none());
+            assert!(
+                tokens
+                    .validate_at(
+                        IpAddr::V4(Ipv4Addr::UNSPECIFIED),
+                        &retry,
+                        &token,
+                        10
+                    )
+                    .is_none()
+            );
             for len in 0..token.len() {
-                assert!(tokens
-                    .validate_at(ip, &retry, &token[..len], 10)
-                    .is_none());
+                assert!(
+                    tokens.validate_at(ip, &retry, &token[..len], 10).is_none()
+                );
             }
             for index in 0..token.len() {
                 let mut damaged = token.clone();

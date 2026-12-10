@@ -27,19 +27,19 @@
 //! Prompts for HTTP/3 header fields.
 
 use crate::quiche;
-use inquire::error::InquireResult;
 use inquire::Text;
+use inquire::error::InquireResult;
 use quiche::h3::frame::Frame;
 
+use crate::StreamIdAllocator;
 use crate::encode_header_block;
 use crate::prompts::h3;
-use crate::StreamIdAllocator;
 
+use super::ESC_TO_RET;
+use super::PUSH_ID_PROMPT;
 use super::stream::autopick_stream_id;
 use super::stream::prompt_fin_stream;
 use super::suggestions;
-use super::ESC_TO_RET;
-use super::PUSH_ID_PROMPT;
 use crate::actions::h3::Action;
 use crate::actions::h3::ExpectedStreamSendResult;
 

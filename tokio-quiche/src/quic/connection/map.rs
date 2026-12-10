@@ -312,15 +312,16 @@ mod tests {
         map.insert(first, a.clone(), &existing, None)?;
         assert!(map.insert(second, b, &candidate, Some(&existing)).is_err());
         assert!(map.get(&candidate).is_none());
-        assert!(map
-            .get(&existing)
-            .is_some_and(|sender| sender.same_channel(&a)));
+        assert!(
+            map.get(&existing)
+                .is_some_and(|sender| sender.same_channel(&a))
+        );
         Ok(())
     }
 
     #[test]
-    fn rotation_and_stale_commands_cannot_steal_or_remove_routes(
-    ) -> std::io::Result<()> {
+    fn rotation_and_stale_commands_cannot_steal_or_remove_routes()
+    -> std::io::Result<()> {
         let mut map = ConnectionMap::default();
         let first = map.allocate_owner()?;
         let second = map.allocate_owner()?;
@@ -335,21 +336,23 @@ mod tests {
         map.insert(second, b.clone(), &original, None)?;
         assert!(map.register(first, &original).is_err());
         map.retire(first, &original);
-        assert!(map
-            .get(&original)
-            .is_some_and(|sender| sender.same_channel(&b)));
+        assert!(
+            map.get(&original)
+                .is_some_and(|sender| sender.same_channel(&b))
+        );
         map.close(first);
         assert!(map.get(&rotated).is_none());
-        assert!(map
-            .get(&original)
-            .is_some_and(|sender| sender.same_channel(&b)));
+        assert!(
+            map.get(&original)
+                .is_some_and(|sender| sender.same_channel(&b))
+        );
         assert!(map.register(first, &rotated).is_err());
         Ok(())
     }
 
     #[tokio::test]
-    async fn lease_registration_is_acknowledged_and_drop_cleans_every_route(
-    ) -> crate::QuicResult<()> {
+    async fn lease_registration_is_acknowledged_and_drop_cleans_every_route()
+    -> crate::QuicResult<()> {
         let mut map = ConnectionMap::default();
         let owner = map.allocate_owner()?;
         let (sender, _receiver) = mpsc::channel(1);

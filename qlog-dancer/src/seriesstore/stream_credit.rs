@@ -29,11 +29,11 @@ use std::collections::BTreeSet;
 
 use super::SeriesBuildError;
 use super::SeriesResult;
+use crate::QlogPointu64;
 use crate::push_interp;
 use crate::trackers::QuicStreamTracker;
 use crate::trackers::StreamHistory;
 use crate::trackers::StreamMaxTracker;
-use crate::QlogPointu64;
 
 /// Known initial limits and subsequent grants for transport directions with
 /// actual STREAM, `RESET_STREAM` or `MAX_STREAM_DATA` evidence. These are

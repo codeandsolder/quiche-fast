@@ -237,19 +237,19 @@ impl RateSample {
 mod tests {
     use super::*;
 
-    use crate::packet;
-    use crate::ranges;
-    use crate::recovery::congestion::recovery::LegacyRecovery;
-    use crate::recovery::HandshakeStatus;
-    use crate::recovery::RecoveryOps;
-    use crate::test_utils;
     use crate::Config;
     use crate::OnAckReceivedOutcome;
+    use crate::packet;
+    use crate::ranges;
+    use crate::recovery::HandshakeStatus;
+    use crate::recovery::RecoveryOps;
+    use crate::recovery::congestion::recovery::LegacyRecovery;
+    use crate::test_utils;
     use std::ops::Range;
 
     #[test]
-    fn legacy_delivery_rate_crosses_four_gib(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn legacy_delivery_rate_crosses_four_gib()
+    -> Result<(), Box<dyn std::error::Error>> {
         let config = Config::new(crate::PROTOCOL_VERSION)?;
         let mut r = LegacyRecovery::new(&config);
         let now = Instant::now();

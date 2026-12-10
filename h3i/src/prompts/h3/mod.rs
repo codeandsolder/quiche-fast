@@ -26,20 +26,20 @@
 
 //! A collection of interactive CLI prompts for HTTP/3 based on [inquire].
 
-use inquire::error::InquireResult;
-use inquire::validator::ErrorMessage;
-use inquire::validator::Validation;
 use inquire::InquireError;
 use inquire::Select;
 use inquire::Text;
+use inquire::error::InquireResult;
+use inquire::validator::ErrorMessage;
+use inquire::validator::Validation;
 use qlog::events::quic::ErrorSpace;
 use quiche::ConnectionError;
 
+use crate::StreamIdAllocator;
 use crate::actions::h3::Action;
 use crate::actions::h3::ExpectedStreamSendResult;
 use crate::config::Config;
 use crate::prompts::h3::headers::prompt_push_promise;
-use crate::StreamIdAllocator;
 
 use crate::quiche;
 
@@ -464,21 +464,21 @@ mod wait;
 
 #[cfg(test)]
 mod tests {
-    use super::encode_datagram;
-    use super::parse_action;
-    use super::parse_varint;
+    use super::ACTIONS;
     use super::ActionChoice;
     use super::PromptOutcome;
     use super::Prompter;
-    use super::ACTIONS;
+    use super::encode_datagram;
+    use super::parse_action;
+    use super::parse_varint;
     use crate::actions::h3::Action;
     use crate::actions::h3::ExpectedStreamSendResult;
     use crate::config::Config;
     use inquire::InquireError;
 
     #[test]
-    fn varint_bounds_and_datagram_wire_encoding(
-    ) -> Result<(), inquire::InquireError> {
+    fn varint_bounds_and_datagram_wire_encoding()
+    -> Result<(), inquire::InquireError> {
         for value in [
             0,
             63,
@@ -513,8 +513,8 @@ mod tests {
     }
 
     #[test]
-    fn stream_ids_follow_completed_sends_and_keep_directions_separate(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn stream_ids_follow_completed_sends_and_keep_directions_separate()
+    -> Result<(), Box<dyn std::error::Error>> {
         let config = Config::new("example.org")?;
         let mut prompter = Prompter::with_config(&config);
         assert_eq!(prompter.bidi_sid_alloc.next_id(), Some(0));
@@ -564,8 +564,8 @@ mod tests {
     }
 
     #[test]
-    fn only_explicit_commit_sends_and_nested_cancel_does_not_consume_ids(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn only_explicit_commit_sends_and_nested_cancel_does_not_consume_ids()
+    -> Result<(), Box<dyn std::error::Error>> {
         let config = Config::new("example.org")?;
         let mut prompter = Prompter::with_config(&config);
         let headers = ActionChoice::Headers {

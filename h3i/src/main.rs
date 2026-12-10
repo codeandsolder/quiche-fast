@@ -30,21 +30,21 @@ use std::result::Result;
 use std::time;
 
 use h3i::actions::h3::Action;
-use h3i::client::connection_summary::ConnectionSummary;
 use h3i::client::ClientError;
+use h3i::client::connection_summary::ConnectionSummary;
 use h3i::prompts::h3::Prompter;
-use h3i::recordreplay::qlog::actions_from_qlog;
 use h3i::recordreplay::qlog::H3Actions;
 use h3i::recordreplay::qlog::QlogEvent;
+use h3i::recordreplay::qlog::actions_from_qlog;
 use qlog::events::HTTP3_URI;
 use qlog::events::QUIC_URI;
 use qlog::reader::QlogSeqReader;
 
-use clap::value_parser;
 use clap::Arg;
 use clap::ArgAction;
 use clap::ArgMatches;
 use clap::Command;
+use clap::value_parser;
 use h3i::config::DatagramQueues;
 use std::path::Path;
 use std::path::PathBuf;
@@ -418,8 +418,8 @@ mod config_tests {
     use super::config_from_matches;
 
     #[test]
-    fn cli_defaults_and_explicit_overrides_share_the_library_model(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn cli_defaults_and_explicit_overrides_share_the_library_model()
+    -> Result<(), Box<dyn std::error::Error>> {
         let defaults = config_from_matches(
             &command().try_get_matches_from(["h3i", "example.org"])?,
         )?;
@@ -475,9 +475,11 @@ mod config_tests {
             "--connect-to=not-an-address",
             "--dgram-send-queue-len=0",
         ] {
-            assert!(command()
-                .try_get_matches_from(["h3i", "example.org", flag])
-                .is_err());
+            assert!(
+                command()
+                    .try_get_matches_from(["h3i", "example.org", flag])
+                    .is_err()
+            );
         }
         let matches = command().try_get_matches_from([
             "h3i",

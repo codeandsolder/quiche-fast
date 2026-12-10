@@ -296,11 +296,11 @@ pub fn with_netlog_reader<R: BufRead, S: BuildHasher>(
 
 #[cfg(test)]
 mod tests {
-    use super::with_netlog_reader;
     use super::RequestLinks;
+    use super::with_netlog_reader;
     use netlog::http;
-    use serde_json::json;
     use serde_json::Value;
+    use serde_json::json;
     use std::collections::BTreeMap;
     use std::collections::HashSet;
     use std::fmt::Write;
@@ -321,8 +321,8 @@ mod tests {
     }
 
     #[test]
-    fn links_preserve_each_session_on_retries_and_resolve_late_discovery(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn links_preserve_each_session_on_retries_and_resolve_late_discovery()
+    -> Result<(), Box<dyn std::error::Error>> {
         let mut links = RequestLinks::default();
         links.observe(41, &binding("HTTP_STREAM_JOB_BOUND_TO_REQUEST", 8)?);
         links.observe(9, &binding("HTTP_STREAM_REQUEST_BOUND_TO_JOB", 42)?);
@@ -397,8 +397,8 @@ mod tests {
     }
 
     #[test]
-    fn filtered_session_reader_resolves_http2_and_http3_discovery(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn filtered_session_reader_resolves_http2_and_http3_discovery()
+    -> Result<(), Box<dyn std::error::Error>> {
         let constants = fixture_constants();
         let quic_session = |host| {
             json!({

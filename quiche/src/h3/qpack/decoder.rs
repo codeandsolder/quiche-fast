@@ -24,10 +24,10 @@
 // NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 // SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-use super::prefix_mask;
-use super::string_huffman_bit;
 use super::Error;
 use super::Result;
+use super::prefix_mask;
+use super::string_huffman_bit;
 
 use crate::h3::Header;
 

@@ -831,37 +831,40 @@ impl std::fmt::Debug for Frame {
                 ranges,
                 ecn_counts,
             } => write!(
-                    f,
-                    "ACK delay={ack_delay} blocks={ranges:?} ecn_counts={ecn_counts:?}"
-                ),
+                f,
+                "ACK delay={ack_delay} blocks={ranges:?} ecn_counts={ecn_counts:?}"
+            ),
 
             Self::ResetStream {
                 stream_id,
                 error_code,
                 final_size,
             } => write!(
-                    f,
-                    "RESET_STREAM stream={stream_id} err={error_code:x} size={final_size}"
-                ),
+                f,
+                "RESET_STREAM stream={stream_id} err={error_code:x} size={final_size}"
+            ),
 
             Self::StopSending {
                 stream_id,
                 error_code,
             } => write!(f, "STOP_SENDING stream={stream_id} err={error_code:x}"),
 
-            Self::Crypto { data } => write!(f, "CRYPTO off={} len={}", data.off(), data.len()),
+            Self::Crypto { data } =>
+                write!(f, "CRYPTO off={} len={}", data.off(), data.len()),
 
-            Self::CryptoHeader { offset, length } => write!(f, "CRYPTO off={offset} len={length}"),
+            Self::CryptoHeader { offset, length } =>
+                write!(f, "CRYPTO off={offset} len={length}"),
 
-            Self::NewToken { token } => write!(f, "NEW_TOKEN len={}", token.len()),
+            Self::NewToken { token } =>
+                write!(f, "NEW_TOKEN len={}", token.len()),
 
             Self::Stream { stream_id, data } => write!(
-                    f,
-                    "STREAM id={stream_id} off={} len={} fin={}",
-                    data.off(),
-                    data.len(),
-                    data.fin()
-                ),
+                f,
+                "STREAM id={stream_id} off={} len={} fin={}",
+                data.off(),
+                data.len(),
+                data.fin()
+            ),
 
             Self::StreamHeader {
                 stream_id,
@@ -869,24 +872,29 @@ impl std::fmt::Debug for Frame {
                 length,
                 fin,
             } => write!(
-                    f,
-                    "STREAM id={stream_id} off={offset} len={length} fin={fin}"
-                ),
+                f,
+                "STREAM id={stream_id} off={offset} len={length} fin={fin}"
+            ),
 
             Self::MaxData { max } => write!(f, "MAX_DATA max={max}"),
 
-            Self::MaxStreamData { stream_id, max } => write!(f, "MAX_STREAM_DATA stream={stream_id} max={max}"),
+            Self::MaxStreamData { stream_id, max } =>
+                write!(f, "MAX_STREAM_DATA stream={stream_id} max={max}"),
 
-            Self::MaxStreams { direction, max } => write!(f, "MAX_STREAMS type={} max={max}", direction.label()),
+            Self::MaxStreams { direction, max } =>
+                write!(f, "MAX_STREAMS type={} max={max}", direction.label()),
 
-            Self::DataBlocked { limit } => write!(f, "DATA_BLOCKED limit={limit}"),
+            Self::DataBlocked { limit } =>
+                write!(f, "DATA_BLOCKED limit={limit}"),
 
-            Self::StreamDataBlocked { stream_id, limit } => write!(
-                    f,
-                    "STREAM_DATA_BLOCKED stream={stream_id} limit={limit}"
-                ),
+            Self::StreamDataBlocked { stream_id, limit } =>
+                write!(f, "STREAM_DATA_BLOCKED stream={stream_id} limit={limit}"),
 
-            Self::StreamsBlocked { direction, limit } => write!(f, "STREAMS_BLOCKED type={} limit={limit}", direction.label()),
+            Self::StreamsBlocked { direction, limit } => write!(
+                f,
+                "STREAMS_BLOCKED type={} limit={limit}",
+                direction.label()
+            ),
 
             Self::NewConnectionId {
                 seq_num,
@@ -894,29 +902,32 @@ impl std::fmt::Debug for Frame {
                 conn_id,
                 reset_token,
             } => write!(
-                    f,
-                    "NEW_CONNECTION_ID seq_num={seq_num} retire_prior_to={retire_prior_to} conn_id={conn_id:02x?} reset_token={reset_token:02x?}",
-                ),
+                f,
+                "NEW_CONNECTION_ID seq_num={seq_num} retire_prior_to={retire_prior_to} conn_id={conn_id:02x?} reset_token={reset_token:02x?}",
+            ),
 
-            Self::RetireConnectionId { seq_num } => write!(f, "RETIRE_CONNECTION_ID seq_num={seq_num}"),
+            Self::RetireConnectionId { seq_num } =>
+                write!(f, "RETIRE_CONNECTION_ID seq_num={seq_num}"),
 
-            Self::PathChallenge { data } => write!(f, "PATH_CHALLENGE data={data:02x?}"),
+            Self::PathChallenge { data } =>
+                write!(f, "PATH_CHALLENGE data={data:02x?}"),
 
-            Self::PathResponse { data } => write!(f, "PATH_RESPONSE data={data:02x?}"),
+            Self::PathResponse { data } =>
+                write!(f, "PATH_RESPONSE data={data:02x?}"),
 
             Self::ConnectionClose {
                 error_code,
                 frame_type,
                 reason,
             } => write!(
-                    f,
-                    "CONNECTION_CLOSE err={error_code:x} frame={frame_type:x} reason={reason:x?}"
-                ),
+                f,
+                "CONNECTION_CLOSE err={error_code:x} frame={frame_type:x} reason={reason:x?}"
+            ),
 
             Self::ApplicationClose { error_code, reason } => write!(
-                    f,
-                    "APPLICATION_CLOSE err={error_code:x} reason={reason:x?}"
-                ),
+                f,
+                "APPLICATION_CLOSE err={error_code:x} reason={reason:x?}"
+            ),
 
             Self::HandshakeDone => write!(f, "HANDSHAKE_DONE"),
 
@@ -1308,8 +1319,8 @@ mod tests {
 
     #[cfg(feature = "qlog")]
     #[test]
-    fn qlog_ack_delay_uses_wire_exponent_and_milliseconds(
-    ) -> std::result::Result<(), Box<dyn std::error::Error>> {
+    fn qlog_ack_delay_uses_wire_exponent_and_milliseconds()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
         let mut ranges = ranges::RangeSet::default();
         ranges.insert(1..2);
 
@@ -1387,8 +1398,8 @@ mod tests {
     }
 
     #[test]
-    fn only_frame_type_requires_minimal_varint_encoding(
-    ) -> std::result::Result<(), Box<dyn std::error::Error>> {
+    fn only_frame_type_requires_minimal_varint_encoding()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
         for ty in [0_u64, 1, 0x08, 0x1c, 0x30, 0x31] {
             for width in [2, 4, 8] {
                 let mut wire = [0; 16];
@@ -1499,8 +1510,8 @@ mod tests {
     }
 
     #[test]
-    fn large_data_frames_roundtrip(
-    ) -> std::result::Result<(), Box<dyn std::error::Error>> {
+    fn large_data_frames_roundtrip()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
         for length in [16_383, 16_384, 65_000] {
             let data = vec![0x5a; length];
             let width = payload_length_width(length as u64);
@@ -1697,8 +1708,8 @@ mod tests {
     }
 
     #[test]
-    fn oversized_wire_frame_lengths_cannot_wrap_to_empty_payloads(
-    ) -> std::result::Result<(), Box<dyn std::error::Error>> {
+    fn oversized_wire_frame_lengths_cannot_wrap_to_empty_payloads()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
         // A 2^32 length is valid QUIC varint syntax, but far larger than
         // this packet. On 32-bit systems the old `as usize` yielded zero.
         const OVERSIZED_LENGTH: u64 = 1_u64 << 32;
@@ -1781,8 +1792,8 @@ mod tests {
     }
 
     #[test]
-    fn stream_count_direction_keeps_exact_wire_types(
-    ) -> std::result::Result<(), Box<dyn std::error::Error>> {
+    fn stream_count_direction_keeps_exact_wire_types()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
         for (direction, max_ty, blocked_ty) in [
             (StreamDirection::Bidirectional, 0x12, 0x16),
             (StreamDirection::Unidirectional, 0x13, 0x17),
@@ -1849,8 +1860,8 @@ mod tests {
     }
 
     #[test]
-    fn retire_connection_id(
-    ) -> std::result::Result<(), Box<dyn std::error::Error>> {
+    fn retire_connection_id()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
         let mut d = [42; 128];
 
         let frame = Frame::RetireConnectionId { seq_num: 123_213 };

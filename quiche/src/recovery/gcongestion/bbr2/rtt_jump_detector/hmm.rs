@@ -27,8 +27,8 @@
 use std::time::Duration;
 use std::time::Instant;
 
-use super::record_minimum_baseline;
 use super::RttJumpUpdate;
+use super::record_minimum_baseline;
 
 // 3-state discrete-emission Hidden Markov Model (HMM) RTT jump detector
 // (forward filtering only).

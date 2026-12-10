@@ -25,43 +25,43 @@
 // SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 use crate::fixtures::TestLogs;
-use crate::integration_tests::extract_host_ipv4;
-use crate::integration_tests::h3i_fixtures;
-use crate::integration_tests::start_server_with_settings;
 use crate::integration_tests::Http3Settings;
 use crate::integration_tests::QuicSettings;
 use crate::integration_tests::TestConnectionHook;
+use crate::integration_tests::extract_host_ipv4;
+use crate::integration_tests::h3i_fixtures;
+use crate::integration_tests::start_server_with_settings;
 use datagram_socket::QuicAuditStats;
 use futures::SinkExt;
 use h3i;
-use h3i::actions::h3::send_headers_frame;
 use h3i::actions::h3::Action;
 use h3i::actions::h3::StreamEvent;
 use h3i::actions::h3::StreamEventType;
 use h3i::actions::h3::WaitType;
+use h3i::actions::h3::send_headers_frame;
 use h3i::client::connection_summary::ConnectionSummary;
-use quiche::h3::NameValue;
 use quiche::ConnectionError;
 use quiche::WireErrorCode;
+use quiche::h3::NameValue;
 use std::future::Future;
-use std::sync::atomic::AtomicBool;
-use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::sync::Mutex;
+use std::sync::atomic::AtomicBool;
+use std::sync::atomic::Ordering;
 use std::time::Duration;
 use tokio::sync::mpsc;
 use tokio::time::timeout;
+use tokio_quiche::QuicResult;
+use tokio_quiche::ServerH3Connection;
 use tokio_quiche::http3::driver::H3Event;
 use tokio_quiche::http3::driver::IncomingH3Headers;
 use tokio_quiche::http3::driver::OutboundFrame;
 use tokio_quiche::http3::driver::ServerH3Event;
-use tokio_quiche::metrics::labels::HandshakeError as HandshakeErrorLabel;
 use tokio_quiche::metrics::DefaultMetrics;
 use tokio_quiche::metrics::Metrics;
+use tokio_quiche::metrics::labels::HandshakeError as HandshakeErrorLabel;
 use tokio_quiche::quic::HandshakeError;
 use tokio_quiche::quiche::h3::Header;
-use tokio_quiche::QuicResult;
-use tokio_quiche::ServerH3Connection;
 use tracing::instrument::WithSubscriber;
 
 #[derive(Debug, Default, Clone)]

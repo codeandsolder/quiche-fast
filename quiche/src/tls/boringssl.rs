@@ -8,10 +8,21 @@ use libc::c_int;
 use libc::c_long;
 use libc::c_void;
 
-use crate::crypto;
 use crate::Error;
 use crate::Result;
+use crate::crypto;
 
+use super::Context;
+use super::Handshake;
+use super::OPENSSL_free;
+use super::SSL;
+use super::SSL_CIPHER;
+use super::SSL_CTX;
+use super::SSL_SESSION;
+use super::SSL_SESSION_free;
+use super::SSL_get_SSL_CTX;
+use super::SSL_set_session;
+use super::STACK_OF;
 use super::add_handshake_data;
 use super::flush_flight;
 use super::map_result;
@@ -20,17 +31,6 @@ use super::set_read_secret;
 use super::set_write_secret;
 #[cfg(test)]
 use super::ssl_private_key_result_t;
-use super::Context;
-use super::Handshake;
-use super::OPENSSL_free;
-use super::SSL_SESSION_free;
-use super::SSL_get_SSL_CTX;
-use super::SSL_set_session;
-use super::SSL;
-use super::SSL_CIPHER;
-use super::SSL_CTX;
-use super::SSL_SESSION;
-use super::STACK_OF;
 
 #[expect(
     non_camel_case_types,
@@ -375,7 +375,7 @@ pub(super) const TLS_ERROR: c_int = 3;
 #[repr(transparent)]
 #[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
 pub struct ssl_early_data_reason_t(pub ::std::os::raw::c_uint);
-extern "C" {
+unsafe extern "C" {
     // SSL_METHOD specific for boringssl.
     pub(super) fn SSL_CTX_set_tlsext_ticket_keys(
         ctx: *mut SSL_CTX, key: *const u8, key_len: usize,
@@ -408,10 +408,10 @@ extern "C" {
     fn SSL_get0_peer_certificates(ssl: *const SSL) -> *const STACK_OF;
 
     pub(super) fn SSL_set_min_proto_version(ssl: *mut SSL, version: u16)
-        -> c_int;
+    -> c_int;
 
     pub(super) fn SSL_set_max_proto_version(ssl: *mut SSL, version: u16)
-        -> c_int;
+    -> c_int;
 
     pub(super) fn SSL_set_tlsext_host_name(
         ssl: *mut SSL, name: *const c_char,

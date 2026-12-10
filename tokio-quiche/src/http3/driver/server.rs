@@ -29,7 +29,6 @@ use std::sync::Arc;
 
 use tokio::sync::mpsc;
 
-use super::datagram;
 use super::DriverHooks;
 use super::H3Command;
 use super::H3ConnectionError;
@@ -39,8 +38,9 @@ use super::H3Driver;
 use super::H3Event;
 use super::InboundHeaders;
 use super::IncomingH3Headers;
-use super::StreamCtx;
 use super::STREAM_CAPACITY;
+use super::StreamCtx;
+use super::datagram;
 use crate::http3::settings::Http3Settings;
 use crate::http3::settings::Http3SettingsEnforcer;
 use crate::quic::HandshakeInfo;

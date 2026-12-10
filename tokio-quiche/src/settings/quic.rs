@@ -24,8 +24,8 @@
 // NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 // SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-use serde_with::serde_as;
 use serde_with::DurationMilliSeconds;
+use serde_with::serde_as;
 use std::time::Duration;
 
 pub use qlog::writer::QlogCompression;
@@ -567,8 +567,8 @@ mod test {
     use std::time::Duration;
 
     #[test]
-    fn omitted_settings_match_programmatic_defaults(
-    ) -> Result<(), serde_json::Error> {
+    fn omitted_settings_match_programmatic_defaults()
+    -> Result<(), serde_json::Error> {
         let decoded: QuicSettings = serde_json::from_str("{}")?;
         let defaults = QuicSettings::default();
         assert_eq!(
@@ -591,8 +591,8 @@ mod test {
     }
 
     #[test]
-    fn idle_timeout_default_and_explicit_null_are_distinct(
-    ) -> Result<(), serde_json::Error> {
+    fn idle_timeout_default_and_explicit_null_are_distinct()
+    -> Result<(), serde_json::Error> {
         let defaults: QuicSettings = serde_json::from_str("{}")?;
         let disabled: QuicSettings =
             serde_json::from_str(r#"{"max_idle_timeout_ms": null}"#)?;

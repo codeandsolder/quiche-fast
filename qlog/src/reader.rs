@@ -327,7 +327,10 @@ impl<'a> QlogSeqReader<'a> {
                 #[cfg(not(feature = "gzip"))]
                 Err(io::Error::new(
                     io::ErrorKind::Unsupported,
-                    format!("qlog file {} requires the `gzip` feature on the qlog crate to decode", name.display()),
+                    format!(
+                        "qlog file {} requires the `gzip` feature on the qlog crate to decode",
+                        name.display()
+                    ),
                 ))
             },
             FileEncoding::Zstd => {
@@ -339,7 +342,10 @@ impl<'a> QlogSeqReader<'a> {
                 #[cfg(not(feature = "zstd"))]
                 Err(io::Error::new(
                     io::ErrorKind::Unsupported,
-                    format!("qlog file {} requires the `zstd` feature on the qlog crate to decode", name.display()),
+                    format!(
+                        "qlog file {} requires the `zstd` feature on the qlog crate to decode",
+                        name.display()
+                    ),
                 ))
             },
         }
@@ -368,8 +374,8 @@ impl std::iter::FusedIterator for QlogSeqReader<'_> {}
 
 #[cfg(test)]
 mod filename_tests {
-    use super::file_encoding;
     use super::FileEncoding;
+    use super::file_encoding;
     use std::ffi::OsStr;
 
     #[test]

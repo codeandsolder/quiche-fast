@@ -26,9 +26,9 @@
 
 use btls::ssl::SslContextBuilder;
 
+use crate::QuicResult;
 use crate::quic::QuicheConnection;
 use crate::settings::TlsCertificatePaths;
-use crate::QuicResult;
 
 /// A set of hooks executed at the level of a [`quiche::Connection`].
 pub trait ConnectionHook {

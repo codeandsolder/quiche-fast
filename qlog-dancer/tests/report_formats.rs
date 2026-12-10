@@ -88,8 +88,8 @@ fn chrome_netlog() -> Result<Vec<u8>, Box<dyn std::error::Error>> {
 }
 
 #[test]
-fn text_and_html_event_reports_work_for_all_log_formats(
-) -> Result<(), Box<dyn std::error::Error>> {
+fn text_and_html_event_reports_work_for_all_log_formats()
+-> Result<(), Box<dyn std::error::Error>> {
     let netlog = chrome_netlog()?;
     let cases = [
         ("qlog", native_qlog(), "connection_state_updated"),
@@ -153,8 +153,11 @@ fn text_and_html_event_reports_work_for_all_log_formats(
                     {
                         let additional_html =
                             fs::read_to_string(output_dir.join(report_file))?;
-                        assert!(!additional_html.contains("<script>alert(1)</script>"),
-                                "unsanitized log content in {report_file}: {additional_html}");
+                        assert!(
+                            !additional_html
+                                .contains("<script>alert(1)</script>"),
+                            "unsanitized log content in {report_file}: {additional_html}"
+                        );
                     }
                     let overview =
                         fs::read_to_string(output_dir.join("overview.html"))?;
@@ -173,8 +176,11 @@ fn text_and_html_event_reports_work_for_all_log_formats(
                         "{requests}"
                     );
                     assert!(html.contains("12345678901234567890"));
-                    assert!(html
-                        .contains("&lt;script&gt;alert(1)&lt;/script&gt;&amp;"));
+                    assert!(
+                        html.contains(
+                            "&lt;script&gt;alert(1)&lt;/script&gt;&amp;"
+                        )
+                    );
                     assert!(!html.contains("<script>alert(1)</script>"));
                 }
             }
@@ -184,8 +190,8 @@ fn text_and_html_event_reports_work_for_all_log_formats(
 }
 
 #[test]
-fn every_html_report_file_failure_is_returned_not_panicked(
-) -> Result<(), Box<dyn std::error::Error>> {
+fn every_html_report_file_failure_is_returned_not_panicked()
+-> Result<(), Box<dyn std::error::Error>> {
     for target in [
         "overview.html",
         "closures.html",
@@ -198,7 +204,7 @@ fn every_html_report_file_failure_is_returned_not_panicked(
         fs::write(&input, native_qlog())?;
         let output_path = run.0.join(format!("{filename}-reports")).join(target);
         fs::create_dir_all(&output_path)?; // A directory at the output-file
-                                           // path makes File::create fail.
+        // path makes File::create fail.
         let output = Command::new(env!("CARGO_BIN_EXE_qlog-dancer"))
             .arg(&input)
             .arg("--report-html")
@@ -217,8 +223,8 @@ fn every_html_report_file_failure_is_returned_not_panicked(
 }
 
 #[test]
-fn packet_received_and_multiplex_cli_report_output_errors_without_panicking(
-) -> Result<(), Box<dyn std::error::Error>> {
+fn packet_received_and_multiplex_cli_report_output_errors_without_panicking()
+-> Result<(), Box<dyn std::error::Error>> {
     let run = RunDir::new()?;
     let input = run.0.join("sample.qlog");
     fs::write(&input, native_qlog())?;
@@ -247,8 +253,8 @@ fn packet_received_and_multiplex_cli_report_output_errors_without_panicking(
 }
 
 #[test]
-fn overview_flow_and_pending_cli_fail_cleanly_when_output_is_blocked(
-) -> Result<(), Box<dyn std::error::Error>> {
+fn overview_flow_and_pending_cli_fail_cleanly_when_output_is_blocked()
+-> Result<(), Box<dyn std::error::Error>> {
     let run = RunDir::new()?;
     let input = run.0.join("sample.qlog");
     fs::write(&input, native_qlog())?;
@@ -281,8 +287,8 @@ fn overview_flow_and_pending_cli_fail_cleanly_when_output_is_blocked(
 }
 
 #[test]
-fn conn_flow_cli_actually_creates_png_when_selected(
-) -> Result<(), Box<dyn std::error::Error>> {
+fn conn_flow_cli_actually_creates_png_when_selected()
+-> Result<(), Box<dyn std::error::Error>> {
     let run = RunDir::new()?;
     let input = run.0.join("sample.qlog");
     fs::write(&input, native_qlog())?;
@@ -336,8 +342,8 @@ fn multitrace_qlog() -> Vec<u8> {
 }
 
 #[test]
-fn qlog_multiple_traces_retain_identity_and_generate_separate_charts(
-) -> Result<(), Box<dyn std::error::Error>> {
+fn qlog_multiple_traces_retain_identity_and_generate_separate_charts()
+-> Result<(), Box<dyn std::error::Error>> {
     let run = RunDir::new()?;
     let file = run.0.join("multi.qlog");
     fs::write(&file, multitrace_qlog())?;
@@ -425,8 +431,8 @@ fn qlog_multiple_traces_retain_identity_and_generate_separate_charts(
 }
 
 #[test]
-fn invalid_second_qlog_trace_rejects_entire_file_instead_of_silently_skipping_it(
-) -> Result<(), Box<dyn std::error::Error>> {
+fn invalid_second_qlog_trace_rejects_entire_file_instead_of_silently_skipping_it()
+-> Result<(), Box<dyn std::error::Error>> {
     let run = RunDir::new()?;
     let file = run.0.join("multi.qlog");
     let mut qlog: serde_json::Value = serde_json::from_slice(&multitrace_qlog())?;
@@ -449,8 +455,8 @@ fn invalid_second_qlog_trace_rejects_entire_file_instead_of_silently_skipping_it
 }
 
 #[test]
-fn chrome_netlog_sessions_produce_distinct_charts(
-) -> Result<(), Box<dyn std::error::Error>> {
+fn chrome_netlog_sessions_produce_distinct_charts()
+-> Result<(), Box<dyn std::error::Error>> {
     let run = RunDir::new()?;
     let input = run.0.join("sessions.json");
     // Chrome netlog is line-oriented even though the enclosing structure is

@@ -29,8 +29,8 @@
 use events::event_list;
 use tabled::settings::Style;
 
-use crate::config::AppConfig;
 use crate::LogFileParseResult;
+use crate::config::AppConfig;
 
 /// Write requested text and HTML reports.
 ///

@@ -34,8 +34,8 @@ use libc::c_void;
 use libc::size_t;
 use libc::ssize_t;
 
-use crate::h3;
 use crate::Connection;
+use crate::h3;
 
 use crate::h3::NameValue;
 use crate::h3::Priority;
@@ -58,12 +58,12 @@ fn validate_h3_ssize_len(len: size_t) -> Result<(), ssize_t> {
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_h3_config_new() -> *mut h3::Config {
     Box::into_raw(Box::new(h3::Config::new()))
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_h3_config_set_max_field_section_size(
     config: *mut h3::Config, v: u64,
 ) {
@@ -72,7 +72,7 @@ pub extern "C" fn quiche_h3_config_set_max_field_section_size(
     config.set_max_field_section_size(v);
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_h3_config_set_qpack_max_table_capacity(
     config: *mut h3::Config, v: u64,
 ) {
@@ -81,7 +81,7 @@ pub extern "C" fn quiche_h3_config_set_qpack_max_table_capacity(
     config.set_qpack_max_table_capacity(v);
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_h3_config_set_qpack_blocked_streams(
     config: *mut h3::Config, v: u64,
 ) {
@@ -90,7 +90,7 @@ pub extern "C" fn quiche_h3_config_set_qpack_blocked_streams(
     config.set_qpack_blocked_streams(v);
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_h3_config_enable_extended_connect(
     config: *mut h3::Config, enabled: bool,
 ) {
@@ -99,7 +99,7 @@ pub extern "C" fn quiche_h3_config_enable_extended_connect(
     config.enable_extended_connect(enabled);
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_h3_config_set_max_priority_update_size(
     config: *mut h3::Config, v: u64,
 ) {
@@ -108,12 +108,12 @@ pub extern "C" fn quiche_h3_config_set_max_priority_update_size(
     config.set_max_priority_update_size(v);
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_h3_config_free(config: *mut h3::Config) {
     ffi_free!(config);
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_h3_conn_new_with_transport(
     quic_conn: *mut Connection, config: *mut h3::Config,
 ) -> *mut h3::Connection {
@@ -125,7 +125,7 @@ pub extern "C" fn quiche_h3_conn_new_with_transport(
     ))
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_h3_for_each_setting(
     conn: *const h3::Connection,
     cb: Option<
@@ -155,7 +155,7 @@ pub extern "C" fn quiche_h3_for_each_setting(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_h3_conn_poll(
     conn: *mut h3::Connection, quic_conn: *mut Connection,
     ev: *mut *const h3::Event,
@@ -177,7 +177,7 @@ pub extern "C" fn quiche_h3_conn_poll(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_h3_event_type(ev: *const h3::Event) -> u32 {
     let ev = ffi_ref!(ev, u32::MAX);
 
@@ -196,7 +196,7 @@ pub extern "C" fn quiche_h3_event_type(ev: *const h3::Event) -> u32 {
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_h3_event_for_each_header(
     ev: *const h3::Event,
     cb: Option<
@@ -239,7 +239,7 @@ pub extern "C" fn quiche_h3_event_for_each_header(
     0
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_h3_event_headers_has_more_frames(
     ev: *const h3::Event,
 ) -> bool {
@@ -252,7 +252,7 @@ pub extern "C" fn quiche_h3_event_headers_has_more_frames(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_h3_extended_connect_enabled_by_peer(
     conn: *const h3::Connection,
 ) -> bool {
@@ -261,7 +261,7 @@ pub extern "C" fn quiche_h3_extended_connect_enabled_by_peer(
     conn.extended_connect_enabled_by_peer()
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_h3_event_free(ev: *mut h3::Event) {
     ffi_free!(ev);
 }
@@ -295,7 +295,7 @@ fn header_operation<T>(
     op(conn, quic_conn, &headers).map_err(h3::Error::to_c)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_h3_send_request(
     conn: *mut h3::Connection, quic_conn: *mut Connection,
     headers: *const Header, headers_len: size_t, fin: bool,
@@ -313,7 +313,7 @@ pub extern "C" fn quiche_h3_send_request(
     })
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_h3_send_response(
     conn: *mut h3::Connection, quic_conn: *mut Connection, stream_id: u64,
     headers: *const Header, headers_len: size_t, fin: bool,
@@ -330,7 +330,7 @@ pub extern "C" fn quiche_h3_send_response(
     .map_or_else(c_int::from, |()| 0)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_h3_send_response_with_priority(
     conn: *mut h3::Connection, quic_conn: *mut Connection, stream_id: u64,
     headers: *const Header, headers_len: size_t, priority: *const Priority,
@@ -351,7 +351,7 @@ pub extern "C" fn quiche_h3_send_response_with_priority(
     .map_or_else(c_int::from, |()| 0)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_h3_send_additional_headers(
     conn: *mut h3::Connection, quic_conn: *mut Connection, stream_id: u64,
     headers: *const Header, headers_len: size_t, is_trailer_section: bool,
@@ -375,7 +375,7 @@ pub extern "C" fn quiche_h3_send_additional_headers(
     .map_or_else(c_int::from, |()| 0)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_h3_send_body(
     conn: *mut h3::Connection, quic_conn: *mut Connection, stream_id: u64,
     body: *const u8, body_len: size_t, fin: bool,
@@ -398,7 +398,7 @@ pub extern "C" fn quiche_h3_send_body(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_h3_recv_body(
     conn: *mut h3::Connection, quic_conn: *mut Connection, stream_id: u64,
     out: *mut u8, out_len: size_t,
@@ -421,7 +421,7 @@ pub extern "C" fn quiche_h3_recv_body(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_h3_send_goaway(
     conn: *mut h3::Connection, quic_conn: *mut Connection, id: u64,
 ) -> c_int {
@@ -435,7 +435,7 @@ pub extern "C" fn quiche_h3_send_goaway(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 #[cfg(feature = "sfv")]
 pub extern "C" fn quiche_h3_parse_extensible_priority(
     priority: *const u8, priority_len: size_t, parsed: *mut Priority,
@@ -458,7 +458,7 @@ pub extern "C" fn quiche_h3_parse_extensible_priority(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_h3_send_priority_update_for_request(
     conn: *mut h3::Connection, quic_conn: *mut Connection, stream_id: u64,
     priority: *const Priority,
@@ -474,7 +474,7 @@ pub extern "C" fn quiche_h3_send_priority_update_for_request(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_h3_take_last_priority_update(
     conn: *mut h3::Connection, prioritized_element_id: u64,
     cb: Option<
@@ -506,7 +506,7 @@ pub extern "C" fn quiche_h3_take_last_priority_update(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_h3_dgram_enabled_by_peer(
     conn: *const h3::Connection, quic_conn: *const Connection,
 ) -> bool {
@@ -516,7 +516,7 @@ pub extern "C" fn quiche_h3_dgram_enabled_by_peer(
     conn.dgram_enabled_by_peer(quic_conn)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_h3_conn_free(conn: *mut h3::Connection) {
     ffi_free!(conn);
 }
@@ -553,7 +553,7 @@ pub struct Stats {
     qpack_decoder_stream_recv_bytes: u64,
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn quiche_h3_conn_stats(
     conn: *const h3::Connection, out: *mut Stats,
 ) {
@@ -637,11 +637,10 @@ mod tests {
         quiche_h3_config_set_max_field_section_size(ptr::null_mut(), 0);
 
         // Pointer-returning APIs return NULL.
-        assert!(quiche_h3_conn_new_with_transport(
-            ptr::null_mut(),
-            ptr::null_mut()
-        )
-        .is_null());
+        assert!(
+            quiche_h3_conn_new_with_transport(ptr::null_mut(), ptr::null_mut())
+                .is_null()
+        );
 
         // APIs with an explicit error channel return the H3 invalid-argument
         // code without touching caller-owned outputs.

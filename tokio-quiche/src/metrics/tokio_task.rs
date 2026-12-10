@@ -48,8 +48,8 @@ use std::task::Waker;
 use std::time::Instant;
 use task_killswitch::spawn_with_killswitch as killswitch_spawn;
 use tokio::task::JoinHandle;
-use tracing::instrument::WithSubscriber;
 use tracing::Instrument;
+use tracing::instrument::WithSubscriber;
 
 /// An instrumented future.
 ///
@@ -223,9 +223,11 @@ mod tests {
 
         instrumented.wake_by_ref();
 
-        assert!(timer
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .is_some());
+        assert!(
+            timer
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .is_some()
+        );
     }
 }

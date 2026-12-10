@@ -34,15 +34,15 @@ use std::time::Instant;
 
 use crate::recovery::gcongestion::bbr2::Params;
 
+use super::BBRv2CongestionEvent;
+use super::BwLoMode;
+use super::Limits;
 use super::mode::Cycle;
 use super::mode::CyclePhase;
 use super::mode::ProbeOutcome;
 use super::network_model::BBRv2NetworkModel;
 #[cfg(test)]
 use super::network_model::DEFAULT_MSS;
-use super::BBRv2CongestionEvent;
-use super::BwLoMode;
-use super::Limits;
 
 #[derive(Debug)]
 pub(super) struct ProbeBW<'a> {
@@ -599,8 +599,8 @@ mod tests {
     use rstest::rstest;
 
     use super::*;
-    use crate::recovery::gcongestion::bbr2::SendTimeState;
     use crate::recovery::gcongestion::bbr2::DEFAULT_PARAMS;
+    use crate::recovery::gcongestion::bbr2::SendTimeState;
 
     #[rstest]
     fn only_risky_probe_restarts_immediately(
@@ -781,11 +781,15 @@ mod datagram_cwnd_tests {
             let event = BBRv2CongestionEvent::new(now, cwnd, cwnd, true, mss);
             probe.raise_inflight_high_slope(cwnd, mss);
             assert_eq!(probe.cycle.probe_up_bytes, Some(mss));
-            assert!(probe
-                .is_time_to_probe_for_reno_coexistence(cwnd, &event, &params));
+            assert!(
+                probe
+                    .is_time_to_probe_for_reno_coexistence(cwnd, &event, &params)
+            );
             probe.cycle.rounds_since_probe = 9;
-            assert!(!probe
-                .is_time_to_probe_for_reno_coexistence(cwnd, &event, &params));
+            assert!(
+                !probe
+                    .is_time_to_probe_for_reno_coexistence(cwnd, &event, &params)
+            );
             probe.cycle.rounds_since_probe = 10;
         }
     }

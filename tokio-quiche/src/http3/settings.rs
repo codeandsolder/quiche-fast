@@ -182,8 +182,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn post_accept_deadline_includes_handshake_and_can_be_cancelled(
-    ) -> crate::QuicResult<()> {
+    fn post_accept_deadline_includes_handshake_and_can_be_cancelled()
+    -> crate::QuicResult<()> {
         let timeout = Duration::from_secs(5);
         let settings = Http3Settings {
             post_accept_timeout: Some(timeout),

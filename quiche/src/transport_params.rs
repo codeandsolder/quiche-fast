@@ -32,16 +32,16 @@ use std::mem::size_of;
 
 use crate::ConnectionId;
 use crate::Error;
-use crate::Result;
 use crate::MAX_CONN_ID_LEN;
 use crate::MAX_STREAM_COUNT;
+use crate::Result;
 
 #[cfg(feature = "qlog")]
 use crate::crypto;
 #[cfg(feature = "qlog")]
-use qlog::events::quic::TransportInitiator;
-#[cfg(feature = "qlog")]
 use qlog::events::EventData;
+#[cfg(feature = "qlog")]
+use qlog::events::quic::TransportInitiator;
 
 /// Maximum permitted value of the `ack_delay_exponent` transport parameter,
 /// as mandated by RFC 9000 Section 18.2.
@@ -583,8 +583,8 @@ mod tests {
     }
 
     #[test]
-    fn duplicate_parameter_ids_across_width_classes(
-    ) -> std::result::Result<(), Box<dyn std::error::Error>> {
+    fn duplicate_parameter_ids_across_width_classes()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
         for id in [17, 27, 58, 63, 64, 1 << 14, octets::MAX_VAR_INT] {
             let mut wire = [0; 32];
             let mut writer = octets::OctetsMut::with_slice(&mut wire);
@@ -595,8 +595,10 @@ mod tests {
             writer.put_varint(0)?;
             let end = writer.off();
             for tracking in [None, Some(0), Some(16)] {
-                assert!(TransportParams::decode(&wire[..first], false, tracking)
-                    .is_ok());
+                assert!(
+                    TransportParams::decode(&wire[..first], false, tracking)
+                        .is_ok()
+                );
                 assert_eq!(
                     TransportParams::decode(&wire[..end], false, tracking),
                     Err(Error::InvalidTransportParam)
@@ -622,8 +624,8 @@ mod tests {
     }
 
     #[test]
-    fn stateless_reset_token_requires_exact_length(
-    ) -> std::result::Result<(), Box<dyn std::error::Error>> {
+    fn stateless_reset_token_requires_exact_length()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
         let mut underlong = vec![0x02, 0x0f];
         underlong.extend_from_slice(&[0xba; 15]);
 

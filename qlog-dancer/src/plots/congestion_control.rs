@@ -28,9 +28,10 @@
 use crate::plots::fallible::canvas_area;
 use crate::plots::fallible::checked_time_range;
 use crate::plots::fallible::invalid_chart;
+use plotters::coord::Shift;
 use plotters::coord::types::RangedCoordf64;
 use plotters::coord::types::RangedCoordu64;
-use plotters::coord::Shift;
+use plotters::prelude::BLACK;
 use plotters::prelude::Cartesian2d;
 use plotters::prelude::ChartBuilder;
 use plotters::prelude::ChartContext;
@@ -43,20 +44,19 @@ use plotters::prelude::RGBColor;
 use plotters::prelude::Rectangle;
 use plotters::prelude::SeriesLabelPosition;
 use plotters::prelude::Text;
-use plotters::prelude::BLACK;
 use plotters::prelude::WHITE;
 use plotters::style::full_palette::PURPLE_500;
 #[cfg(target_arch = "wasm32")]
 use plotters_canvas::CanvasBackend;
 use std::error::Error;
 
+use crate::plots::PlotParameters;
 use crate::plots::chart_label_style;
 use crate::plots::chart_subtitle_style;
 use crate::plots::colors::ORANGE;
 use crate::plots::colors::TAUPE;
 use crate::plots::draw_line;
 use crate::plots::draw_mesh;
-use crate::plots::PlotParameters;
 
 use crate::datastore::Datastore;
 use crate::seriesstore::SeriesStore;
@@ -245,8 +245,8 @@ mod tests {
     }
 
     #[test]
-    fn label_rectangle_rejects_final_coordinate_overflow(
-    ) -> Result<(), Box<dyn Error>> {
+    fn label_rectangle_rejects_final_coordinate_overflow()
+    -> Result<(), Box<dyn Error>> {
         assert_eq!(label_right_edge(0)?, 1);
         assert_eq!(label_right_edge(8)?, 49);
         let largest = ((i32::MAX as usize) - 1) / 6;

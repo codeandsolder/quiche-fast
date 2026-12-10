@@ -15,10 +15,8 @@ use quiche::h3::Header;
 use tokio::sync::mpsc::error::TryRecvError;
 use tokio::sync::oneshot;
 
+use crate::ApplicationOverQuic as _;
 use crate::buf_factory::BufFactory;
-use crate::http3::driver::client::ClientHooks;
-use crate::http3::driver::hooks::DriverHooks;
-use crate::http3::driver::server::ServerHooks;
 use crate::http3::driver::ClientH3Event;
 use crate::http3::driver::H3Controller;
 use crate::http3::driver::H3Driver;
@@ -28,12 +26,14 @@ use crate::http3::driver::InboundFrameStream;
 use crate::http3::driver::NewClientRequest;
 use crate::http3::driver::OutboundFrameSender;
 use crate::http3::driver::ServerH3Event;
+use crate::http3::driver::client::ClientHooks;
+use crate::http3::driver::hooks::DriverHooks;
+use crate::http3::driver::server::ServerHooks;
 use crate::http3::settings::Http3Settings;
-use crate::metrics::labels;
 use crate::metrics::Metrics;
+use crate::metrics::labels;
 use crate::quic::HandshakeInfo;
 use crate::quic::QuicheConnection;
-use crate::ApplicationOverQuic as _;
 
 type Pipe = quiche::test_utils::Pipe<BufFactory>;
 

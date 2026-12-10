@@ -100,7 +100,9 @@ impl ExampleBody {
                     }
                 },
                 Err(error) => {
-                    tracing::error!("Received error when sending or receiving HTTP body: {error:?}");
+                    tracing::error!(
+                        "Received error when sending or receiving HTTP body: {error:?}"
+                    );
 
                     return None;
                 },

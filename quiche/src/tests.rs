@@ -29,9 +29,9 @@ use crate::stream::StreamDirection;
 use crate::stream::StreamDirection::Bidirectional;
 use crate::stream::StreamDirection::Unidirectional;
 
+use crate::Header;
 use crate::range_buf::RangeBuf;
 use crate::test_utils::stream_recv_discard;
-use crate::Header;
 
 use rstest::rstest;
 
@@ -229,8 +229,8 @@ fn packet_data_falls_back_to_stream_without_consuming_datagram() -> TestResult {
 /// Pending control frames survive a full packet and are committed only when
 /// they fit, in the same order as the packet scheduler.
 #[test]
-fn stream_count_control_frames_preserve_order_across_packet_boundaries(
-) -> TestResult {
+fn stream_count_control_frames_preserve_order_across_packet_boundaries()
+-> TestResult {
     let mut config = test_utils::Pipe::default_config("cubic")?;
     let mut pipe = test_utils::Pipe::with_config(&mut config)?;
     assert_eq!(pipe.handshake(), Ok(()));
@@ -297,16 +297,18 @@ fn stream_count_control_frames_preserve_order_across_packet_boundaries(
         conn.counters.data_blocked_sent_count,
         previous_blocked_count + 1
     );
-    assert!(conn
-        .streams
-        .quota(Bidirectional)
-        .pending_blocked_limit()
-        .is_none());
-    assert!(conn
-        .streams
-        .quota(Unidirectional)
-        .pending_blocked_limit()
-        .is_none());
+    assert!(
+        conn.streams
+            .quota(Bidirectional)
+            .pending_blocked_limit()
+            .is_none()
+    );
+    assert!(
+        conn.streams
+            .quota(Unidirectional)
+            .pending_blocked_limit()
+            .is_none()
+    );
     Ok(())
 }
 
@@ -1970,17 +1972,21 @@ fn unauthenticated_key_phase_change_does_not_install_new_keys(
     corrupted[written - 1] ^= 1;
     assert_eq!(pipe.server_recv(&mut corrupted), Ok(written));
     assert_eq!(pipe.server.key_phase, previous_phase);
-    assert!(pipe.server.crypto_ctx[packet::Epoch::Application]
-        .key_update
-        .is_none());
+    assert!(
+        pipe.server.crypto_ctx[packet::Epoch::Application]
+            .key_update
+            .is_none()
+    );
     assert!(pipe.server.local_error.is_none());
 
     // The authentic packet must still decrypt and advance the key phase.
     assert_eq!(pipe.server_recv(&mut buf[..written]), Ok(written));
     assert_eq!(pipe.server.key_phase, !previous_phase);
-    assert!(pipe.server.crypto_ctx[packet::Epoch::Application]
-        .key_update
-        .is_some());
+    assert!(
+        pipe.server.crypto_ctx[packet::Epoch::Application]
+            .key_update
+            .is_some()
+    );
     let mut data = [0; 5];
     assert_eq!(pipe.server.stream_recv(4, &mut data), Ok((5, false)));
     assert_eq!(&data, b"hello");
@@ -2805,9 +2811,10 @@ fn stream_left(
             max: MAX_STREAM_COUNT,
         }
     };
-    assert!(pipe
-        .send_pkt_to_server(Type::Short, &[frame], &mut buf)
-        .is_ok());
+    assert!(
+        pipe.send_pkt_to_server(Type::Short, &[frame], &mut buf)
+            .is_ok()
+    );
     assert_eq!(remaining(&pipe.server), MAX_STREAM_COUNT - 3);
     Ok(())
 }
@@ -2863,13 +2870,14 @@ fn stream_count_frame_bounds(
             limit: count,
         },
     };
-    assert!(pipe
-        .send_pkt_to_server(
+    assert!(
+        pipe.send_pkt_to_server(
             Type::Short,
             &[make_frame(MAX_STREAM_COUNT)],
             &mut buf
         )
-        .is_ok());
+        .is_ok()
+    );
     assert_eq!(
         pipe.send_pkt_to_server(
             Type::Short,
@@ -4070,9 +4078,11 @@ fn peer_frames_on_implicitly_opened_local_streams(
     assert_eq!(pipe.client.stream_send(8, b"a", false), Ok(1));
     assert_eq!(pipe.client.stream_send(6, b"a", false), Ok(1));
     assert_eq!(pipe.advance(), Ok(()));
-    assert!([0, 2, 4]
-        .iter()
-        .all(|&id| pipe.client.streams.get(id).is_none()));
+    assert!(
+        [0, 2, 4]
+            .iter()
+            .all(|&id| pipe.client.streams.get(id).is_none())
+    );
 
     let frames = [
         frame::Frame::Stream {
@@ -6198,9 +6208,10 @@ fn late_fin_on_consumed_data_is_readable_once(
             stream_id: 0,
             data: <RangeBuf>::from(b"hello", 0, fin),
         };
-        assert!(pipe
-            .send_pkt_to_server(Type::Short, &[frame], &mut packet)
-            .is_ok());
+        assert!(
+            pipe.send_pkt_to_server(Type::Short, &[frame], &mut packet)
+                .is_ok()
+        );
         if !fin {
             assert_eq!(pipe.server.readable().next(), Some(0));
             let mut buf = [0; 5];
@@ -6230,18 +6241,20 @@ fn reset_after_out_of_order_fin_delivers_error(
         stream_id: 2,
         data: <RangeBuf>::from(b"tail", 6, true),
     };
-    assert!(pipe
-        .send_pkt_to_server(Type::Short, &[tail], &mut packet)
-        .is_ok());
+    assert!(
+        pipe.send_pkt_to_server(Type::Short, &[tail], &mut packet)
+            .is_ok()
+    );
     assert_eq!(pipe.server.readable().next(), None);
     let reset = frame::Frame::ResetStream {
         stream_id: 2,
         error_code: 42,
         final_size: 10,
     };
-    assert!(pipe
-        .send_pkt_to_server(Type::Short, &[reset], &mut packet)
-        .is_ok());
+    assert!(
+        pipe.send_pkt_to_server(Type::Short, &[reset], &mut packet)
+            .is_ok()
+    );
     assert_eq!(pipe.server.readable().next(), Some(2));
     assert_eq!(
         pipe.server.stream_recv(2, &mut [0; 10]),
@@ -6729,7 +6742,10 @@ fn sends_ack_only_pkt_when_full_cwnd_and_ack_elicited(
 
     assert_eq!(pipe.client.tx_cap, 0);
 
-    assert!(matches!(ret, Ok((_, _))), "the client should at least send one packet to acknowledge the newly received data");
+    assert!(
+        matches!(ret, Ok((_, _))),
+        "the client should at least send one packet to acknowledge the newly received data"
+    );
 
     let (sent, _) = ret?;
 
@@ -6767,7 +6783,10 @@ fn sends_ack_only_pkt_when_full_cwnd_and_ack_elicited_despite_max_unacknowledgin
         // Client acknowledges despite a full congestion window
         let ret = pipe.client.send(&mut buf);
 
-        assert!(matches!(ret, Ok((_, _))), "the client should at least send one packet to acknowledge the newly received data");
+        assert!(
+            matches!(ret, Ok((_, _))),
+            "the client should at least send one packet to acknowledge the newly received data"
+        );
 
         let (sent, _) = ret?;
 
@@ -11913,10 +11932,12 @@ fn challenge_no_cids(
     })?;
 
     // Show that the new path is not considered a destination path by quiche
-    assert!(!pipe
-        .server
-        .paths_iter(server_addr)
-        .any(|path| path == client_addr_2));
+    assert!(
+        !pipe
+            .server
+            .paths_iter(server_addr)
+            .any(|path| path == client_addr_2)
+    );
     Ok(())
 }
 
@@ -12076,14 +12097,16 @@ fn pmtud_no_duplicate_probes(
     assert_eq!(pipe.client.send(&mut buf), Err(Error::Done));
 
     // Verify probe flag was reset after sending
-    assert!(!pipe
-        .client
-        .paths
-        .get_active_mut()?
-        .pmtud
-        .as_mut()
-        .ok_or("PMTUD is not enabled")?
-        .should_probe());
+    assert!(
+        !pipe
+            .client
+            .paths
+            .get_active_mut()?
+            .pmtud
+            .as_mut()
+            .ok_or("PMTUD is not enabled")?
+            .should_probe()
+    );
     Ok(())
 }
 
@@ -13396,12 +13419,13 @@ fn rejected_zero_rtt_clears_auxiliary_send_state(
         pipe.client.stream_send(4, b"x", false),
         Err(Error::StreamLimit)
     );
-    assert!(pipe
-        .client
-        .streams
-        .quota(Bidirectional)
-        .pending_blocked_limit()
-        .is_some());
+    assert!(
+        pipe.client
+            .streams
+            .quota(Bidirectional)
+            .pending_blocked_limit()
+            .is_some()
+    );
 
     assert_eq!(pipe.client.dgram_send(b"early-dgram"), Ok(()));
     assert_eq!(pipe.client.dgram_send_queue_len(), 1);
@@ -13414,18 +13438,20 @@ fn rejected_zero_rtt_clears_auxiliary_send_state(
 
     assert!(pipe.client.early_data_rejected());
     assert_eq!(pipe.client.blocked_limit, None);
-    assert!(pipe
-        .client
-        .streams
-        .quota(Bidirectional)
-        .pending_blocked_limit()
-        .is_none());
-    assert!(pipe
-        .client
-        .streams
-        .quota(Unidirectional)
-        .pending_blocked_limit()
-        .is_none());
+    assert!(
+        pipe.client
+            .streams
+            .quota(Bidirectional)
+            .pending_blocked_limit()
+            .is_none()
+    );
+    assert!(
+        pipe.client
+            .streams
+            .quota(Unidirectional)
+            .pending_blocked_limit()
+            .is_none()
+    );
     assert_eq!(pipe.client.dgram_send_queue_len(), 0);
     Ok(())
 }
@@ -13587,9 +13613,11 @@ fn alpn_rejects_invalid_lengths_without_changing_configuration() -> TestResult {
         assert_eq!(config.application_protos, vec![b"h3".to_vec()]);
     }
 
-    assert!(config
-        .set_application_protos(&[b"h3", &[b'x'; 256]])
-        .is_err());
+    assert!(
+        config
+            .set_application_protos(&[b"h3", &[b'x'; 256]])
+            .is_err()
+    );
     assert_eq!(config.application_protos, vec![b"h3".to_vec()]);
     Ok(())
 }

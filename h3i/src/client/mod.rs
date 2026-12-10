@@ -58,15 +58,15 @@ use crate::frame_parser::FrameParseResult;
 use crate::frame_parser::FrameParser;
 use crate::frame_parser::InterruptCause;
 use crate::recordreplay::qlog::QlogEvent;
-use qlog::events::http3::Http3Frame;
 use qlog::events::EventData;
+use qlog::events::http3::Http3Frame;
 use qlog::streamer::QlogStreamer;
 use serde::Serialize;
 
 use crate::quiche;
-use quiche::h3::frame::Frame as QFrame;
 use quiche::h3::Error;
 use quiche::h3::NameValue;
+use quiche::h3::frame::Frame as QFrame;
 
 const MAX_DATAGRAM_SIZE: usize = 1350;
 const QUIC_VERSION: u32 = 1;
@@ -503,12 +503,12 @@ pub(crate) fn parse_args(
 mod action_tests {
     use super::encode_frame_action;
     use super::validate_stream_send_result;
-    use crate::actions::h3::send_headers_frame_literal;
     use crate::actions::h3::Action;
     use crate::actions::h3::ExpectedStreamSendResult;
+    use crate::actions::h3::send_headers_frame_literal;
     use crate::quiche;
-    use quiche::h3::frame::Frame;
     use quiche::h3::Header;
+    use quiche::h3::frame::Frame;
 
     #[test]
     fn encodes_large_frames_without_fixed_buffer() -> Result<(), String> {
@@ -556,17 +556,17 @@ mod action_tests {
             validate_stream_send_result(Err(quiche::Error::Done), &Any, 0)
                 .is_err()
         );
-        assert!(validate_stream_send_result(
-            Err(quiche::Error::Done),
-            &Error(quiche::Error::Done),
-            0
-        )
-        .is_ok());
-        assert!(validate_stream_send_result(
-            Ok(1),
-            &Error(quiche::Error::Done),
-            0
-        )
-        .is_err());
+        assert!(
+            validate_stream_send_result(
+                Err(quiche::Error::Done),
+                &Error(quiche::Error::Done),
+                0
+            )
+            .is_ok()
+        );
+        assert!(
+            validate_stream_send_result(Ok(1), &Error(quiche::Error::Done), 0)
+                .is_err()
+        );
     }
 }

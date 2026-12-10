@@ -29,6 +29,8 @@ use std::collections::BTreeMap;
 mod stream_credit;
 use stream_credit::StreamCreditPlot;
 
+use crate::QlogPointRtt;
+use crate::QlogPointu64;
 use crate::datastore::ApplicationProto;
 use crate::datastore::Datastore;
 use crate::push_interp;
@@ -36,8 +38,6 @@ use crate::trackers::QuicStreamTracker;
 use crate::trackers::StreamBufferTracker;
 use crate::trackers::StreamExtent;
 use crate::trackers::StreamTracker;
-use crate::QlogPointRtt;
-use crate::QlogPointu64;
 use netlog::h2::H2_DEFAULT_WINDOW_SIZE;
 
 /// A log contains stream/window values whose sum cannot fit the chart's
@@ -848,15 +848,15 @@ impl SeriesStore {
 #[cfg(test)]
 mod tests {
     use super::SeriesStore;
+    use crate::PacketType;
     use crate::datastore::Datastore;
     use crate::datastore::PacketInfoStub;
     use crate::request_stub::HttpDataHistory;
     use crate::request_stub::HttpRequestStub;
-    use crate::PacketType;
 
     #[test]
-    fn all_tracker_aggregate_plots_reconstruct_out_of_order_observations(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn all_tracker_aggregate_plots_reconstruct_out_of_order_observations()
+    -> Result<(), Box<dyn std::error::Error>> {
         use crate::datastore::StreamAccess;
         let mut ds = Datastore::default();
         for (id, time, end) in [(0, 7.0, 80), (4, 3.0, 50), (0, -1.0, 10)] {
@@ -906,8 +906,8 @@ mod tests {
     }
 
     #[test]
-    fn stream_credit_plots_include_initial_limits_without_window_update_frames(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn stream_credit_plots_include_initial_limits_without_window_update_frames()
+    -> Result<(), Box<dyn std::error::Error>> {
         use crate::datastore::InitialStreamLimits;
         use crate::datastore::VantagePoint;
         use crate::trackers::QuicStreamObservation;
@@ -981,8 +981,8 @@ mod tests {
     }
 
     #[test]
-    fn initial_only_observed_stream_credit_detects_aggregate_overflow(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn initial_only_observed_stream_credit_detects_aggregate_overflow()
+    -> Result<(), Box<dyn std::error::Error>> {
         use crate::datastore::InitialStreamLimits;
         use crate::trackers::QuicStreamObservation;
         let mut ds = Datastore {
@@ -1108,9 +1108,11 @@ mod tests {
             &series.onertt_packet_without_observed_ack_aggregate_count;
         assert_eq!(counts.first(), Some(&(-2.0, 0)));
         assert_eq!(counts.last(), Some(&(4.0, 3)));
-        assert!(counts
-            .windows(2)
-            .all(|pair| pair[0].0 <= pair[1].0 && pair[0].1 <= pair[1].1));
+        assert!(
+            counts
+                .windows(2)
+                .all(|pair| pair[0].0 <= pair[1].0 && pair[0].1 <= pair[1].1)
+        );
         assert_eq!(counts.len(), confirmed.len());
         assert_eq!(counts.len(), unconfirmed.len());
         for ((total, acked), unknown) in
@@ -1141,8 +1143,8 @@ mod tests {
     }
 
     #[test]
-    fn h2_data_cumulative_series_has_exactly_one_point_per_frame(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn h2_data_cumulative_series_has_exactly_one_point_per_frame()
+    -> Result<(), Box<dyn std::error::Error>> {
         let mut datastore = Datastore::default();
         datastore.http_requests.insert(3, HttpRequestStub {
             sent_data: HttpDataHistory::with_known_frames(&[(1.0, 4), (2.0, 5)])?,
@@ -1172,8 +1174,8 @@ mod tests {
     }
 
     #[test]
-    fn data_cumulative_series_sorts_out_of_order_observations(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn data_cumulative_series_sorts_out_of_order_observations()
+    -> Result<(), Box<dyn std::error::Error>> {
         let mut datastore = Datastore::default();
         let mut request = HttpRequestStub::default();
         for (time, length) in [
@@ -1200,8 +1202,8 @@ mod tests {
     }
 
     #[test]
-    fn directional_credit_plots_only_known_stream_endpoints(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn directional_credit_plots_only_known_stream_endpoints()
+    -> Result<(), Box<dyn std::error::Error>> {
         use crate::trackers::QuicStreamObservation;
         let mut datastore = Datastore::default();
         let observations = [
@@ -1254,8 +1256,8 @@ mod tests {
     }
 
     #[test]
-    fn h2_receive_credit_without_updates_spans_observed_data(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn h2_receive_credit_without_updates_spans_observed_data()
+    -> Result<(), Box<dyn std::error::Error>> {
         let mut datastore = Datastore {
             application_proto: crate::datastore::ApplicationProto::Http2,
             ..Datastore::default()

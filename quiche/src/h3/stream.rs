@@ -972,9 +972,9 @@ impl Stream {
 
 #[cfg(test)]
 mod tests {
-    use crate::h3::frame::*;
     use crate::h3::PRIORITY_UPDATE_FRAME_PAYLOAD_MAX_SIZE_DEFAULT;
     use crate::h3::SETTINGS_MAX_FIELD_SECTION_SIZE_DEFAULT;
+    use crate::h3::frame::*;
 
     use super::*;
 

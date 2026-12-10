@@ -36,8 +36,8 @@ use crate::actions::h3::WaitType;
 use crate::actions::h3::WaitingFor;
 use crate::quiche;
 
-use super::execute_action;
 use super::StreamParserMap;
+use super::execute_action;
 
 /// An ordered action queue. Consecutive waits form a single barrier: all
 /// stream/quota conditions must hold and the sum of duration waits must elapse.
@@ -186,8 +186,8 @@ mod tests {
     use std::time::Instant;
 
     #[test]
-    fn consecutive_waits_are_one_barrier_with_independent_conditions(
-    ) -> Result<(), String> {
+    fn consecutive_waits_are_one_barrier_with_independent_conditions()
+    -> Result<(), String> {
         let now = Instant::now();
         let event = StreamEvent {
             stream_id: 4,
@@ -231,8 +231,8 @@ mod tests {
     }
 
     #[test]
-    fn late_waits_recognize_terminal_events_across_action_phases(
-    ) -> Result<(), String> {
+    fn late_waits_recognize_terminal_events_across_action_phases()
+    -> Result<(), String> {
         let now = Instant::now();
         let mut early = ActionQueue::new(Vec::new());
         early.on_stream_event(StreamEvent {
@@ -268,8 +268,8 @@ mod tests {
     }
 
     #[test]
-    fn already_satisfied_quota_and_zero_duration_do_not_block(
-    ) -> Result<(), String> {
+    fn already_satisfied_quota_and_zero_duration_do_not_block()
+    -> Result<(), String> {
         let now = Instant::now();
         let mut queue = ActionQueue::new(vec![
             WaitType::CanOpenNumStreams(RequiredStreamsQuota {
@@ -286,13 +286,12 @@ mod tests {
     }
 
     #[test]
-    fn terminal_duration_remains_pending_and_overflow_is_an_error(
-    ) -> Result<(), String> {
+    fn terminal_duration_remains_pending_and_overflow_is_an_error()
+    -> Result<(), String> {
         let now = Instant::now();
-        let mut queue = ActionQueue::new(vec![WaitType::WaitDuration(
-            Duration::from_millis(1),
-        )
-        .into()]);
+        let mut queue = ActionQueue::new(vec![
+            WaitType::WaitDuration(Duration::from_millis(1)).into(),
+        ]);
         queue.prepare_waits(now, 0, 0)?;
         assert!(!queue.is_finished());
         let later = now + Duration::from_millis(1);

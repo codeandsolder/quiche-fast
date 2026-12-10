@@ -32,11 +32,11 @@ use h3i_fixtures::h3i_config;
 use h3i_fixtures::received_status_code_on_stream;
 use h3i_fixtures::summarize_connection;
 
-use h3i::actions::h3::send_headers_frame;
 use h3i::actions::h3::Action;
 use h3i::actions::h3::StreamEvent;
 use h3i::actions::h3::StreamEventType;
 use h3i::actions::h3::WaitType;
+use h3i::actions::h3::send_headers_frame;
 use h3i::quiche;
 use h3i::quiche::h3::Header;
 
@@ -150,7 +150,9 @@ async fn test_max_header_list_size_limit() -> QuicResult<()> {
     // sent application error code
     assert_eq!(
         audit_stats.local_close_code(),
-        Some(datagram_socket::QuicCloseCode::Application(quiche::h3::WireErrorCode::ExcessiveLoad as u64)),
+        Some(datagram_socket::QuicCloseCode::Application(
+            quiche::h3::WireErrorCode::ExcessiveLoad as u64
+        )),
         "QuicAuditStats should have recorded the sent H3_EXCESSIVE_LOAD error code"
     );
 

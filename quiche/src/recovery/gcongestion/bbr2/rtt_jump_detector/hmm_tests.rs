@@ -518,8 +518,10 @@ fn hmm_forward_filter_tracks_double_precision_reference() {
             assert!((f64::from(actual) - expected).abs() < 2e-6);
         }
         let best = hmm_argmax(&alpha).as_index();
-        assert!(reference
-            .iter()
-            .all(|&probability| probability <= reference[best] + 2e-6));
+        assert!(
+            reference
+                .iter()
+                .all(|&probability| probability <= reference[best] + 2e-6)
+        );
     }
 }

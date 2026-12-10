@@ -44,19 +44,19 @@ use plotters::prelude::PathElement;
 use plotters::prelude::RGBColor;
 use plotters::prelude::TriangleMarker;
 
+use crate::QlogPointu64;
 use crate::datastore::ApplicationProto;
 use crate::datastore::VantagePoint;
-use crate::plots::chart_label_style;
-use crate::plots::chart_title_style;
-use crate::plots::colors::ColorCycle;
-use crate::plots::colors::PlotColors;
 use crate::plots::AreaMargin;
 use crate::plots::ChartConfig;
 use crate::plots::ChartMargin;
 use crate::plots::ChartOutputType;
 use crate::plots::ChartSize;
 use crate::plots::ClampParams;
-use crate::QlogPointu64;
+use crate::plots::chart_label_style;
+use crate::plots::chart_title_style;
+use crate::plots::colors::ColorCycle;
+use crate::plots::colors::PlotColors;
 
 use crate::datastore::Datastore;
 use crate::request_stub::DataObservation;
@@ -349,7 +349,7 @@ impl FrameKind {
 
     fn times<'a>(
         self, lane: &MultiplexLane<'a>,
-    ) -> impl Iterator<Item = f64> + 'a {
+    ) -> impl Iterator<Item = f64> + 'a + use<'a> {
         let (data, frames) = match self {
             Self::Data => (lane.data, &[][..]),
             Self::Stream => (&[][..], lane.frames),
@@ -615,8 +615,8 @@ mod tests {
     }
 
     #[test]
-    fn frame_only_streams_receive_lanes_and_extend_time_bounds(
-    ) -> Result<(), Box<dyn Error>> {
+    fn frame_only_streams_receive_lanes_and_extend_time_bounds()
+    -> Result<(), Box<dyn Error>> {
         let params = test_params();
         let mut ds = Datastore {
             application_proto: ApplicationProto::Http3,
@@ -649,8 +649,8 @@ mod tests {
     }
 
     #[test]
-    fn unknown_data_lengths_keep_event_markers_without_inflating_lengths(
-    ) -> Result<(), Box<dyn Error>> {
+    fn unknown_data_lengths_keep_event_markers_without_inflating_lengths()
+    -> Result<(), Box<dyn Error>> {
         let params = test_params();
         let mut ds = Datastore {
             application_proto: ApplicationProto::Http3,
@@ -674,8 +674,8 @@ mod tests {
     }
 
     #[test]
-    fn layout_never_overlaps_and_rejects_impossible_dimensions(
-    ) -> Result<(), Box<dyn Error>> {
+    fn layout_never_overlaps_and_rejects_impossible_dimensions()
+    -> Result<(), Box<dyn Error>> {
         let params = test_params();
         let layout = MultiplexLayout::new(&params, 3, ApplicationProto::Http3)?;
         assert!(layout.data_mini_y >= params.combined_plot_height);
@@ -706,18 +706,16 @@ mod tests {
             MultiplexLayout::new(&bad_height, 1, ApplicationProto::Http3)
                 .is_err()
         );
-        assert!(MultiplexLayout::new(
-            &params,
-            usize::MAX,
-            ApplicationProto::Http3
-        )
-        .is_err());
+        assert!(
+            MultiplexLayout::new(&params, usize::MAX, ApplicationProto::Http3)
+                .is_err()
+        );
         Ok(())
     }
 
     #[test]
-    fn empty_logs_render_and_bad_output_paths_return_errors(
-    ) -> Result<(), Box<dyn Error>> {
+    fn empty_logs_render_and_bad_output_paths_return_errors()
+    -> Result<(), Box<dyn Error>> {
         let params = test_params();
         let ss = SeriesStore::default();
         let ds = Datastore::default();
@@ -747,8 +745,8 @@ mod tests {
     }
 
     #[test]
-    fn http2_request_ids_not_filtered_and_large_data_lengths_render(
-    ) -> Result<(), Box<dyn Error>> {
+    fn http2_request_ids_not_filtered_and_large_data_lengths_render()
+    -> Result<(), Box<dyn Error>> {
         let params = test_params();
         let mut ds = Datastore {
             application_proto: ApplicationProto::Http2,
@@ -852,8 +850,8 @@ mod tests {
     }
 
     #[test]
-    fn multiple_requests_preserve_sorted_lanes_and_vantage_specific_data(
-    ) -> Result<(), Box<dyn Error>> {
+    fn multiple_requests_preserve_sorted_lanes_and_vantage_specific_data()
+    -> Result<(), Box<dyn Error>> {
         let params = test_params();
         let mut datastore = Datastore {
             application_proto: ApplicationProto::Http2,
@@ -919,8 +917,8 @@ mod tests {
     }
 
     #[test]
-    fn reject_nonfinite_event_timestamps_before_backend_rendering(
-    ) -> Result<(), Box<dyn Error>> {
+    fn reject_nonfinite_event_timestamps_before_backend_rendering()
+    -> Result<(), Box<dyn Error>> {
         let params = test_params();
         let mut ds = Datastore::default();
         ds.http_requests.insert(1, HttpRequestStub {
@@ -929,14 +927,16 @@ mod tests {
         });
         ds.vantage_point = VantagePoint::Server;
         let out = TempCharts::new()?;
-        assert!(plot_stream_multiplexing(
-            &params,
-            "nan-time",
-            &SeriesStore::default(),
-            &ds,
-            &out.output()
-        )
-        .is_err());
+        assert!(
+            plot_stream_multiplexing(
+                &params,
+                "nan-time",
+                &SeriesStore::default(),
+                &ds,
+                &out.output()
+            )
+            .is_err()
+        );
         assert!(
             std::fs::read_dir(&out.0)?.next().is_none(),
             "no invalid partial PNG should be created"

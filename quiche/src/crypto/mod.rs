@@ -398,7 +398,7 @@ pub fn verify_slices_are_equal(a: &[u8], b: &[u8]) -> Result<()> {
     Err(Error::CryptoFail)
 }
 
-extern "C" {
+unsafe extern "C" {
     fn EVP_sha256() -> *const EVP_MD;
 
     fn EVP_sha384() -> *const EVP_MD;
@@ -412,8 +412,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn crypto_ffi_checks_lengths_before_access(
-    ) -> std::result::Result<(), Box<dyn std::error::Error>> {
+    fn crypto_ffi_checks_lengths_before_access()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
         for alg in [
             Algorithm::AES128_GCM,
             Algorithm::AES256_GCM,
@@ -424,7 +424,9 @@ mod tests {
             let nonce = [0; NONCE_LEN];
             assert!(PacketKey::new(alg, &key[..key.len() - 1], &nonce).is_err());
             assert!(PacketKey::new(alg, key, &nonce[..nonce.len() - 1]).is_err());
-            assert!(HeaderProtectionKey::new(alg, &key[..key.len() - 1]).is_err());
+            assert!(
+                HeaderProtectionKey::new(alg, &key[..key.len() - 1]).is_err()
+            );
             let hp = HeaderProtectionKey::new(alg, key)?;
             assert_eq!(hp.new_mask(&[0; 15]), Err(Error::CryptoFail));
             assert!(hp.new_mask(&[0; 16]).is_ok());
@@ -487,8 +489,8 @@ mod tests {
     }
 
     #[test]
-    fn key_derivation_preserves_counter_initialization(
-    ) -> std::result::Result<(), Box<dyn std::error::Error>> {
+    fn key_derivation_preserves_counter_initialization()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
         for alg in [
             Algorithm::AES128_GCM,
             Algorithm::AES256_GCM,
@@ -521,8 +523,8 @@ mod tests {
     }
 
     #[test]
-    fn hkdf_label_encoding_matches_reference_at_width_boundaries(
-    ) -> std::result::Result<(), Box<dyn std::error::Error>> {
+    fn hkdf_label_encoding_matches_reference_at_width_boundaries()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
         let alg = Algorithm::AES128_GCM;
         for len in [0, 1, 6, 32, 248, 249] {
             let label = vec![0x93; len];
@@ -623,8 +625,8 @@ mod tests {
     }
 
     #[test]
-    fn derive_chacha20_secrets(
-    ) -> std::result::Result<(), Box<dyn std::error::Error>> {
+    fn derive_chacha20_secrets()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
         let secret = [
             0x9a, 0xc3, 0x12, 0xa7, 0xf8, 0x77, 0x46, 0x8e, 0xbe, 0x69, 0x42,
             0x27, 0x48, 0xad, 0x00, 0xa1, 0x54, 0x43, 0xf1, 0x82, 0x03, 0xa0,
