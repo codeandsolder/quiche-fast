@@ -947,7 +947,7 @@ impl TryFrom<&[u8]> for Priority {
     /// range (0 through 7) are clamped to 7.
     ///
     /// If the `u` or `i` fields are contained with the wrong types,
-    /// Error::Done is returned.
+    /// `Error::Done` is returned.
     ///
     /// Omitted parameters will yield default values.
     ///
@@ -971,14 +971,14 @@ impl TryFrom<&[u8]> for Priority {
                 Some(v) => {
                     let v: i64 = v.into();
 
-                    if !(PRIORITY_URGENCY_LOWER_BOUND as i64..=
-                        PRIORITY_URGENCY_UPPER_BOUND as i64)
-                        .contains(&v)
-                    {
-                        PRIORITY_URGENCY_UPPER_BOUND
-                    } else {
-                        v as u8
-                    }
+                    u8::try_from(v)
+                        .ok()
+                        .filter(|v| {
+                            (PRIORITY_URGENCY_LOWER_BOUND..=
+                                PRIORITY_URGENCY_UPPER_BOUND)
+                                .contains(v)
+                        })
+                        .unwrap_or(PRIORITY_URGENCY_UPPER_BOUND)
                 },
 
                 None => return Err(Error::Done),
@@ -998,7 +998,7 @@ impl TryFrom<&[u8]> for Priority {
             _ => false,
         };
 
-        Ok(Priority::new(urgency, incremental))
+        Ok(Self::new(urgency, incremental))
     }
 }
 
@@ -5129,10 +5129,15 @@ mod tests {
             Priority::try_from(b"u=-1".as_slice())
         );
         assert_eq!(Err(Error::Done), Priority::try_from(b"u=0.2".as_slice()));
-        assert_eq!(
-            Ok(Priority::new(7, false)),
-            Priority::try_from(b"u=100".as_slice())
-        );
+        for value in [
+            b"u=-256".as_slice(),
+            b"u=8",
+            b"u=100",
+            b"u=256",
+            b"u=999999999999999",
+        ] {
+            assert_eq!(Ok(Priority::new(7, false)), Priority::try_from(value));
+        }
         assert_eq!(
             Err(Error::Done),
             Priority::try_from(b"u=3, i=true".as_slice())

@@ -2870,9 +2870,9 @@ mod tests {
         quiche_config_set_active_connection_id_limit(ptr, 4);
         quiche_config_set_disable_active_migration(ptr, true);
         // Null configuration pointers are no-ops for these void APIs.
-        quiche_config_set_initial_max_data(std::ptr::null_mut(), 999);
-        quiche_config_log_keys(std::ptr::null_mut());
-        quiche_config_enable_dgram(std::ptr::null_mut(), true, 1, 1);
+        quiche_config_set_initial_max_data(ptr::null_mut(), 999);
+        quiche_config_log_keys(ptr::null_mut());
+        quiche_config_enable_dgram(ptr::null_mut(), true, 1, 1);
 
         let mut pipe = test_utils::Pipe::with_config(&mut config)?;
         pipe.handshake()?;
@@ -3946,15 +3946,13 @@ mod tests {
         let addr = ptr::NonNull::<sockaddr>::dangling().as_ptr();
         let misaligned_addr = addr.with_addr(addr.addr() + 1);
         // SAFETY: the misaligned sockaddr is rejected before reading memory.
-        assert!(
-            unsafe {
-                optional_std_addr_from_c(
-                    misaligned_addr,
-                    socklen_t::try_from(size_of::<sockaddr>())?,
-                )
-            }
-            .is_err()
-        );
+        let result = unsafe {
+            optional_std_addr_from_c(
+                misaligned_addr,
+                socklen_t::try_from(size_of::<sockaddr>())?,
+            )
+        };
+        assert!(result.is_err());
         Ok(())
     }
 
