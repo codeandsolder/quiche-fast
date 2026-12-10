@@ -24,7 +24,7 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 tabled = "0.22.0"
 
-wirefilter-engine = { git = "https://github.com/cloudflare/wirefilter.git", rev="2ab403453a554f938dfda5f3ddeaa6e766c2e18c" }
+wirefilter-engine = { git = "https://github.com/cloudflare/wirefilter.git", rev="8273d21f28c6948f480e2eabd8a1ab29f1049907" }
 
 # By default, getrandom doesn't have any source of randomness on wasm32-unknown.
 # This optional dependency allows us to build with `--features getrandom/wasm_js`.
