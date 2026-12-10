@@ -45,7 +45,6 @@ use super::gso::UDP_MAX_GSO_PACKET_SIZE;
 use super::gso::UDP_MAX_SEGMENT_COUNT;
 use super::gso::recoverable_send_error;
 use super::gso::send_packets_before;
-#[cfg(not(feature = "gcongestion"))]
 use super::gso::tune_max_send_size;
 use super::utilization_estimator::BandwidthReporter;
 
@@ -804,18 +803,13 @@ where
         if self.write_state.num_pkts >= UDP_MAX_SEGMENT_COUNT {
             return true;
         }
-        #[cfg(not(feature = "gcongestion"))]
-        if !gcongestion_enabled {
-            return self.write_state.bytes_written >=
+        !gcongestion_enabled &&
+            self.write_state.bytes_written >=
                 tune_max_send_size(
                     segment_size,
                     qconn.send_quantum(),
                     capacity,
-                );
-        }
-        #[cfg(feature = "gcongestion")]
-        let _ = (qconn, segment_size, capacity, gcongestion_enabled);
-        false
+                )
     }
 
     fn defer_legacy_pacing(
@@ -862,19 +856,11 @@ where
         Some((from, to))
     }
 
-    #[cfg(not(feature = "gcongestion"))]
     const fn pacing_enabled(&self, qconn: &QuicheConnection) -> bool {
         self.cfg
             .socket_capabilities
             .contains(SocketCapability::TransmitTime) &&
-            qconn.pacing_enabled()
-    }
-
-    #[cfg(feature = "gcongestion")]
-    fn pacing_enabled(&self, _qconn: &QuicheConnection) -> bool {
-        self.cfg
-            .socket_capabilities
-            .contains(SocketCapability::TransmitTime)
+            (cfg!(feature = "gcongestion") || qconn.pacing_enabled())
     }
 
     fn write_packet_to_buffer(

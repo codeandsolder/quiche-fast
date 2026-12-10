@@ -209,7 +209,6 @@ pub(super) fn recoverable_send_error(error: &io::Error) -> bool {
 // Maximum number of packets can be sent in UDP GSO.
 pub(super) const UDP_MAX_SEGMENT_COUNT: usize = 64;
 
-#[cfg(not(feature = "gcongestion"))]
 /// Returns a new max send buffer size to avoid the fragmentation
 /// at the end. Maximum send buffer size is min(`MAX_SEND_BUF_SIZE`,
 /// connection's `send_quantum`).

@@ -1137,8 +1137,7 @@ impl<H: DriverHooks> H3Driver<H> {
             return Err(H3ConnectionError::H3(h3::Error::Internal));
         }
 
-        let mut read_closed = false;
-        if let Some(code) = read &&
+        let read_closed = if let Some(code) = read &&
             ctx.read_state != ReadState::Closed
         {
             if ctx.read_state == ReadState::Open {
@@ -1159,8 +1158,10 @@ impl<H: DriverHooks> H3Driver<H> {
             if let Some(flow) = self.flow_map.get_mut(&stream_id) {
                 flow.close_read();
             }
-            read_closed = true;
-        }
+            true
+        } else {
+            false
+        };
         if let Some(code) = write &&
             !ctx.fin_or_reset_sent
         {
