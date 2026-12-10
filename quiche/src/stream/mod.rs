@@ -2344,11 +2344,9 @@ mod tests {
             (5, b"lrow", true, 20, None),
         ] {
             assert_stream_emits(&mut stream, capacity, data, fin, next_off);
-            if acknowledge {
-                if let Some((off, len, remaining)) = ack {
-                    stream.send.ack_and_drop(off, len);
-                    assert_eq!(stream.send.bufs_count(), remaining);
-                }
+            if acknowledge && let Some((off, len, remaining)) = ack {
+                stream.send.ack_and_drop(off, len);
+                assert_eq!(stream.send.bufs_count(), remaining);
             }
         }
         assert!(!stream.is_flushable());

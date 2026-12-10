@@ -2619,15 +2619,15 @@ pub extern "C" fn quiche_path_event_reused_source_connection_id(
     let ev = ffi_ref!(ev);
     let cid_sequence_number = ffi_out!(cid_sequence_number);
 
-    if let PathEvent::ReusedSourceConnectionId(id, old, new) = ev {
-        if write_path_addresses([
+    if let PathEvent::ReusedSourceConnectionId(id, old, new) = ev &&
+        write_path_addresses([
             (&old.0, old_local_addr, old_local_addr_len),
             (&old.1, old_peer_addr, old_peer_addr_len),
             (&new.0, local_addr, local_addr_len),
             (&new.1, peer_addr, peer_addr_len),
-        ]) {
-            cid_sequence_number.write(*id);
-        }
+        ])
+    {
+        cid_sequence_number.write(*id);
     }
 }
 
@@ -2643,14 +2643,13 @@ pub extern "C" fn quiche_path_event_pmtu_updated(
         local,
         peer,
         pmtu: value,
-    } = ev
-    {
-        if write_path_addresses([
+    } = ev &&
+        write_path_addresses([
             (local, local_addr, local_addr_len),
             (peer, peer_addr, peer_addr_len),
-        ]) {
-            pmtu.write(*value);
-        }
+        ])
+    {
+        pmtu.write(*value);
     }
 }
 

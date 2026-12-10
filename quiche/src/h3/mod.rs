@@ -2356,10 +2356,10 @@ impl Connection {
             return Err(Error::InvalidId);
         }
 
-        if let Some(sent_id) = self.local_goaway_id {
-            if id > sent_id {
-                return Err(Error::InvalidId);
-            }
+        if let Some(sent_id) = self.local_goaway_id &&
+            id > sent_id
+        {
+            return Err(Error::InvalidId);
         }
 
         if let Some(stream_id) = self.control_stream_id {
@@ -3063,12 +3063,11 @@ impl Connection {
     fn remove_finished_stream<F: BufFactory>(
         &mut self, conn: &super::Connection<F>, stream_id: u64,
     ) {
-        if let hash_map::Entry::Occupied(stream) = self.streams.entry(stream_id) {
-            if stream.get().local_finished() ||
-                conn.streams.is_collected(stream_id)
-            {
-                stream.remove();
-            }
+        if let hash_map::Entry::Occupied(stream) = self.streams.entry(stream_id) &&
+            (stream.get().local_finished() ||
+                conn.streams.is_collected(stream_id))
+        {
+            stream.remove();
         }
     }
 
@@ -3341,16 +3340,16 @@ impl Connection {
             return Err(Error::InvalidId);
         }
 
-        if let Some(received_id) = self.peer_goaway_id {
-            if id > received_id {
-                conn.close(
-                    true,
-                    Error::InvalidId.to_wire(),
-                    b"GOAWAY received with ID larger than previously received",
-                )?;
+        if let Some(received_id) = self.peer_goaway_id &&
+            id > received_id
+        {
+            conn.close(
+                true,
+                Error::InvalidId.to_wire(),
+                b"GOAWAY received with ID larger than previously received",
+            )?;
 
-                return Err(Error::InvalidId);
-            }
+            return Err(Error::InvalidId);
         }
 
         self.peer_goaway_id = Some(id);

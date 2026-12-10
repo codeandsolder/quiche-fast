@@ -724,10 +724,10 @@ impl BandwidthSampler {
         );
         // If `extra_acked` is zero, this ACK starts a new aggregation epoch.
         // Save the previous epoch's last ACK point as an A0 candidate.
-        if extra_acked == 0 {
-            if let Some(compensation) = self.compensation.as_mut() {
-                compensation.start_epoch();
-            }
+        if extra_acked == 0 &&
+            let Some(compensation) = self.compensation.as_mut()
+        {
+            compensation.start_epoch();
         }
 
         usize::try_from(extra_acked).unwrap_or(usize::MAX)

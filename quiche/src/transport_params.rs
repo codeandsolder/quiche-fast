@@ -437,22 +437,18 @@ impl TransportParams {
         tp.validate()?;
         let mut b = octets::OctetsMut::with_slice(out);
 
-        if is_server {
-            if let Some(odcid) = &tp.original_destination_connection_id {
-                Self::encode_param(&mut b, 0x0000, odcid.len())?;
-                b.put_bytes(odcid)?;
-            }
+        if is_server && let Some(odcid) = &tp.original_destination_connection_id {
+            Self::encode_param(&mut b, 0x0000, odcid.len())?;
+            b.put_bytes(odcid)?;
         }
 
         if tp.max_idle_timeout != 0 {
             Self::encode_integer(&mut b, 0x0001, tp.max_idle_timeout)?;
         }
 
-        if is_server {
-            if let Some(token) = tp.stateless_reset_token {
-                Self::encode_param(&mut b, 0x0002, 16)?;
-                b.put_bytes(&token.to_be_bytes())?;
-            }
+        if is_server && let Some(token) = tp.stateless_reset_token {
+            Self::encode_param(&mut b, 0x0002, 16)?;
+            b.put_bytes(&token.to_be_bytes())?;
         }
 
         Self::encode_integer(&mut b, 0x0003, tp.max_udp_payload_size)?;
@@ -487,11 +483,9 @@ impl TransportParams {
             b.put_bytes(scid)?;
         }
 
-        if is_server {
-            if let Some(scid) = &tp.retry_source_connection_id {
-                Self::encode_param(&mut b, 0x0010, scid.len())?;
-                b.put_bytes(scid)?;
-            }
+        if is_server && let Some(scid) = &tp.retry_source_connection_id {
+            Self::encode_param(&mut b, 0x0010, scid.len())?;
+            b.put_bytes(scid)?;
         }
 
         if let Some(max_datagram_frame_size) = tp.max_datagram_frame_size {

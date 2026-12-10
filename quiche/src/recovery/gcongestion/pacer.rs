@@ -226,14 +226,13 @@ impl Pacer {
             self.burst_tokens = 0;
         }
 
-        if let Some(max_pacing_rate) = self.max_pacing_rate {
-            if rtt_updated {
-                let max_rate = max_pacing_rate * 1.25f32;
-                let max_cwnd =
-                    max_rate.to_bytes_per_period(rtt_stats.smoothed_rtt);
-                self.sender
-                    .limit_cwnd(usize::try_from(max_cwnd).unwrap_or(usize::MAX));
-            }
+        if let Some(max_pacing_rate) = self.max_pacing_rate &&
+            rtt_updated
+        {
+            let max_rate = max_pacing_rate * 1.25f32;
+            let max_cwnd = max_rate.to_bytes_per_period(rtt_stats.smoothed_rtt);
+            self.sender
+                .limit_cwnd(usize::try_from(max_cwnd).unwrap_or(usize::MAX));
         }
     }
 

@@ -339,14 +339,13 @@ impl BBRv2NetworkModel {
         // Do not update `max_bandwidth_filter` for a loss-only event or when no
         // acknowledged packet produced a valid sample. In either case,
         // `total_bytes_acked()` remains unchanged.
-        if let Some(sample_max) = sample.sample_max_bandwidth {
-            if prior_bytes_acked != self.total_bytes_acked() {
-                congestion_event.sample_max_bandwidth = Some(sample_max);
-                if !sample.sample_is_app_limited ||
-                    sample_max > self.max_bandwidth()
-                {
-                    self.max_bandwidth_filter.update(sample_max);
-                }
+        if let Some(sample_max) = sample.sample_max_bandwidth &&
+            prior_bytes_acked != self.total_bytes_acked()
+        {
+            congestion_event.sample_max_bandwidth = Some(sample_max);
+            if !sample.sample_is_app_limited || sample_max > self.max_bandwidth()
+            {
+                self.max_bandwidth_filter.update(sample_max);
             }
         }
 

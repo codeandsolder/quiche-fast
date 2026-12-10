@@ -413,11 +413,11 @@ impl<F: BufFactory> SendBuf<F> {
         }
 
         // Retain any unacknowledged prefix of the first overlapping chunk.
-        if buf.start_offset() < off {
-            if let Some(tail) = buf.split_off(off) {
-                first += 1;
-                self.data.insert(first, tail);
-            }
+        if buf.start_offset() < off &&
+            let Some(tail) = buf.split_off(off)
+        {
+            first += 1;
+            self.data.insert(first, tail);
         }
 
         // Remove whole chunks, and trim a partially covered last chunk

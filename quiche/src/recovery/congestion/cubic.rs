@@ -265,15 +265,15 @@ fn on_packet_sent(
     // the curve epoch moves; the recovery cutoff is the actual time of
     // the congestion event and must not move with it.
     let cubic = &mut r.cubic_state;
-    if bytes_in_flight == 0 {
-        if let (Some(epoch), Some(idle_start)) = (
+    if bytes_in_flight == 0 &&
+        let (Some(epoch), Some(idle_start)) = (
             cubic.curve.epoch_start,
             cmp::max(cubic.last_ack_time, cubic.last_sent_time),
-        ) {
-            let idle = now.saturating_duration_since(idle_start.max(epoch));
-            // idle <= now - epoch, so the adjusted epoch cannot exceed now.
-            cubic.curve.epoch_start = Some(epoch + idle);
-        }
+        )
+    {
+        let idle = now.saturating_duration_since(idle_start.max(epoch));
+        // idle <= now - epoch, so the adjusted epoch cannot exceed now.
+        cubic.curve.epoch_start = Some(epoch + idle);
     }
 
     cubic.last_sent_time = Some(now);

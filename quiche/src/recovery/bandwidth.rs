@@ -212,10 +212,10 @@ impl Bandwidth {
         }
 
         // Fast path: exact u64 calculation.
-        if let Ok(nanos_u64) = u64::try_from(nanos) {
-            if bps <= u64::MAX / nanos_u64 {
-                return bps * nanos_u64 / BITS_NANOS_PER_BYTE;
-            }
+        if let Ok(nanos_u64) = u64::try_from(nanos) &&
+            bps <= u64::MAX / nanos_u64
+        {
+            return bps * nanos_u64 / BITS_NANOS_PER_BYTE;
         }
 
         // If the final result must exceed u64::MAX, saturate before

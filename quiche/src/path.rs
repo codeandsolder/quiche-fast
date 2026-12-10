@@ -1080,15 +1080,15 @@ impl PathMap {
                 None
             };
 
-            if let Some(pmtud) = path.pmtud.as_ref() {
-                if let Some(event) = pmtu_event(
+            if let Some(pmtud) = path.pmtud.as_ref() &&
+                let Some(event) = pmtu_event(
                     path.local_addr,
                     path.peer_addr,
                     old_pmtu,
                     pmtud.get_current_mtu(),
-                ) {
-                    self.events.push_back(event);
-                }
+                )
+            {
+                self.events.push_back(event);
             }
         }
     }

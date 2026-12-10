@@ -464,12 +464,12 @@ impl ConnectionIdentifiers {
             return Err(Error::InvalidFrame);
         }
 
-        if let Some(e) = self.dcids.iter().find(|e| e.cid == cid || e.seq == seq)
+        if let Some(e) = self.dcids.iter().find(|e| e.cid == cid || e.seq == seq) &&
+            (e.cid != cid ||
+                e.seq != seq ||
+                e.reset_token != Some(reset_token))
         {
-            if e.cid != cid || e.seq != seq || e.reset_token != Some(reset_token)
-            {
-                return Err(Error::InvalidFrame);
-            }
+            return Err(Error::InvalidFrame);
         }
 
         // IDs older than the highest previously observed retirement point
