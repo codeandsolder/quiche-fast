@@ -45,7 +45,7 @@ publish = false
 [workspace.dependencies]
 anyhow = { version = "1" }
 assert_matches = { version = "1" }
-btls = { git = "https://github.com/codeandsolder/btls-fast.git", rev = "a7cb6e41dffac109793446db070bac124c391956" }
+btls = { git = "https://github.com/codeandsolder/btls-fast.git", branch = "main" }
 bytes = { version = "1.11.1" }
 clap = { version = "4" }
 crossbeam-utils = { version = "0.8", default-features = false }
