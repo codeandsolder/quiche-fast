@@ -80,7 +80,7 @@ log = { workspace = true }
 octets = { workspace = true }
 pin-project = { workspace = true }
 qlog = { workspace = true }
-quiche = { workspace = true, features = ["boringssl-btls-crate", "qlog"] }
+quiche = { workspace = true, features = ["boringssl-btls-crate", "qlog", "serde"] }
 serde = { workspace = true, features = ["derive", "rc"] }
 serde_with = { workspace = true }
 tracing = { workspace = true }

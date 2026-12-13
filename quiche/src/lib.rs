@@ -978,6 +978,24 @@ impl Config {
             v.clamp(MIN_CLIENT_INITIAL_LEN, MAX_SEND_UDP_PAYLOAD_SIZE);
     }
 
+    /// Configure all initial stream and connection credit and receive window
+    /// limits together. Each value follows the same protocol bounds as its
+    /// individual setter.
+    pub fn set_flow_control_limits(&mut self, limits: FlowControlLimits) {
+        self.set_initial_max_data(limits.initial_max_data);
+        self.set_initial_max_stream_data_bidi_local(
+            limits.initial_max_stream_data_bidi_local,
+        );
+        self.set_initial_max_stream_data_bidi_remote(
+            limits.initial_max_stream_data_bidi_remote,
+        );
+        self.set_initial_max_stream_data_uni(limits.initial_max_stream_data_uni);
+        self.set_initial_max_streams_bidi(limits.initial_max_streams_bidi);
+        self.set_initial_max_streams_uni(limits.initial_max_streams_uni);
+        self.set_max_connection_window(limits.max_connection_window);
+        self.set_max_stream_window(limits.max_stream_window);
+    }
+
     /// Sets the `initial_max_data` transport parameter.
     ///
     /// When set to a non-zero value quiche will only allow at most `v` bytes of
@@ -10433,6 +10451,7 @@ pub mod test_utils;
 #[cfg(test)]
 mod tests;
 
+pub use crate::flowcontrol::FlowControlLimits;
 pub use crate::packet::ConnectionId;
 pub use crate::packet::Header;
 pub use crate::packet::Type;

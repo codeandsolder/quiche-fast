@@ -532,6 +532,36 @@ fn ack_delay_scaling_preserves_integer_bounds() {
 }
 
 #[test]
+fn shared_flow_control_limits_are_negotiated_with_protocol_bounds() -> TestResult
+{
+    let mut config = test_utils::Pipe::default_config("cubic")?;
+    config.set_flow_control_limits(FlowControlLimits {
+        initial_max_data: u64::MAX,
+        initial_max_stream_data_bidi_local: 200,
+        initial_max_stream_data_bidi_remote: 300,
+        initial_max_stream_data_uni: 400,
+        initial_max_streams_bidi: u64::MAX,
+        initial_max_streams_uni: 17,
+        max_connection_window: 5000,
+        max_stream_window: 1000,
+    });
+    let mut pipe = test_utils::Pipe::with_config(&mut config)?;
+    pipe.handshake()?;
+    for conn in [&pipe.client, &pipe.server] {
+        let peer = conn
+            .peer_transport_params()
+            .ok_or("negotiated peer parameters missing")?;
+        assert_eq!(peer.initial_max_data, octets::MAX_VAR_INT);
+        assert_eq!(peer.initial_max_stream_data_bidi_local, 200);
+        assert_eq!(peer.initial_max_stream_data_bidi_remote, 300);
+        assert_eq!(peer.initial_max_stream_data_uni, 400);
+        assert_eq!(peer.initial_max_streams_bidi, MAX_STREAM_COUNT);
+        assert_eq!(peer.initial_max_streams_uni, 17);
+    }
+    Ok(())
+}
+
+#[test]
 fn transport_params_preserve_zero_ack_delays() -> TestResult {
     let default = TransportParams::decode(&[], false, None)?;
     assert_eq!(default.ack_delay_exponent, 3);

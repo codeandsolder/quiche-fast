@@ -139,34 +139,6 @@ impl Default for TlsSettings {
     }
 }
 
-/// Initial flow-control limits and receive window ceilings.
-#[derive(Clone)]
-pub struct FlowControl {
-    pub data: u64,
-    pub stream_data_bidi_local: u64,
-    pub stream_data_bidi_remote: u64,
-    pub stream_data_uni: u64,
-    pub streams_bidi: u64,
-    pub streams_uni: u64,
-    pub window: u64,
-    pub stream_window: u64,
-}
-
-impl Default for FlowControl {
-    fn default() -> Self {
-        Self {
-            data: 10_000_000,
-            stream_data_bidi_local: 1_000_000,
-            stream_data_bidi_remote: 1_000_000,
-            stream_data_uni: 1_000_000,
-            streams_bidi: 100,
-            streams_uni: 100,
-            window: 25_165_824,
-            stream_window: 16_777_216,
-        }
-    }
-}
-
 /// Queue limits for enabled QUIC DATAGRAM support.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DatagramQueues {
@@ -192,7 +164,7 @@ pub struct Config {
     pub idle_timeout: u64,
     /// Multiplier applied to the connection's send capacity.
     pub send_capacity_factor: f64,
-    pub flow: FlowControl,
+    pub flow: quiche::FlowControlLimits,
     /// Serialized session for resumption.
     pub session: Option<Vec<u8>>,
     /// Datagram support is enabled when queues are supplied.
@@ -211,7 +183,7 @@ impl Config {
             tls: TlsSettings::default(),
             idle_timeout: 5_000,
             send_capacity_factor: 1.0,
-            flow: FlowControl::default(),
+            flow: quiche::FlowControlLimits::default(),
             session: None,
             datagrams: None,
         })

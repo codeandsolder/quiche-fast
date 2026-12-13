@@ -107,12 +107,7 @@ pub struct DatagramSettings {
 /// Shared arguments for creating a QUIC connection.
 pub struct CommonArgs {
     pub alpns: Vec<&'static [u8]>,
-    pub max_data: u64,
-    pub max_window: u64,
-    pub max_stream_data: u64,
-    pub max_stream_window: u64,
-    pub max_streams_bidi: u64,
-    pub max_streams_uni: u64,
+    pub flow: quiche::FlowControlLimits,
     pub idle_timeout: u64,
     pub behavior: ConnectionBehavior,
     pub congestion: CongestionSettings,
@@ -147,14 +142,19 @@ impl Args for CommonArgs {
         let algorithm = text(args, "cc-algorithm")
             .parse()
             .map_err(|error| invalid("--cc-algorithm", error))?;
+        let max_stream_data = number(args, "--max-stream-data")?;
         Ok(Self {
             alpns,
-            max_data: number(args, "--max-data")?,
-            max_window: number(args, "--max-window")?,
-            max_stream_data: number(args, "--max-stream-data")?,
-            max_stream_window: number(args, "--max-stream-window")?,
-            max_streams_bidi: number(args, "--max-streams-bidi")?,
-            max_streams_uni: number(args, "--max-streams-uni")?,
+            flow: quiche::FlowControlLimits {
+                initial_max_data: number(args, "--max-data")?,
+                max_connection_window: number(args, "--max-window")?,
+                initial_max_stream_data_bidi_local: max_stream_data,
+                initial_max_stream_data_bidi_remote: max_stream_data,
+                initial_max_stream_data_uni: max_stream_data,
+                max_stream_window: number(args, "--max-stream-window")?,
+                initial_max_streams_bidi: number(args, "--max-streams-bidi")?,
+                initial_max_streams_uni: number(args, "--max-streams-uni")?,
+            },
             idle_timeout: number(args, "--idle-timeout")?,
             behavior: ConnectionBehavior {
                 early_data: args.get_flag("early-data"),
@@ -193,12 +193,7 @@ impl Default for CommonArgs {
     fn default() -> Self {
         Self {
             alpns: alpns::HTTP_3.to_vec(),
-            max_data: 10_000_000,
-            max_window: 25_165_824,
-            max_stream_data: 1_000_000,
-            max_stream_window: 16_777_216,
-            max_streams_bidi: 100,
-            max_streams_uni: 100,
+            flow: quiche::FlowControlLimits::default(),
             idle_timeout: 30_000,
             behavior: ConnectionBehavior {
                 early_data: false,
@@ -234,19 +229,12 @@ impl CommonArgs {
         config.set_max_idle_timeout(self.idle_timeout);
         config.set_max_recv_udp_payload_size(datagram_size);
         config.set_max_send_udp_payload_size(datagram_size);
-        config.set_initial_max_data(self.max_data);
-        config.set_initial_max_stream_data_bidi_local(self.max_stream_data);
-        config.set_initial_max_stream_data_bidi_remote(self.max_stream_data);
-        config.set_initial_max_stream_data_uni(self.max_stream_data);
-        config.set_initial_max_streams_bidi(self.max_streams_bidi);
-        config.set_initial_max_streams_uni(self.max_streams_uni);
+        config.set_flow_control_limits(self.flow);
         config.set_disable_active_migration(!self.behavior.active_migration);
         config.set_active_connection_id_limit(self.max_active_cids);
         config.set_initial_congestion_window_packets(
             self.congestion.initial_cwnd_packets,
         );
-        config.set_max_connection_window(self.max_window);
-        config.set_max_stream_window(self.max_stream_window);
         config.grease(self.behavior.grease);
         if self.behavior.early_data {
             config.enable_early_data();
@@ -261,13 +249,14 @@ impl CommonArgs {
 }
 
 fn common_command(name: &'static str, datagram_default: &'static str) -> Command {
+    let flow = quiche::FlowControlLimits::default();
     Command::new(name)
-        .arg(Arg::new("max-data").long("max-data").help("Connection-wide flow control limit").value_name("BYTES").default_value("10000000"))
-        .arg(Arg::new("max-window").long("max-window").help("Connection-wide max receiver window").value_name("BYTES").default_value("25165824"))
-        .arg(Arg::new("max-stream-data").long("max-stream-data").help("Per-stream flow control limit").value_name("BYTES").default_value("1000000"))
-        .arg(Arg::new("max-stream-window").long("max-stream-window").help("Per-stream max receiver window").value_name("BYTES").default_value("16777216"))
-        .arg(Arg::new("max-streams-bidi").long("max-streams-bidi").help("Number of allowed concurrent streams").value_name("STREAMS").default_value("100"))
-        .arg(Arg::new("max-streams-uni").long("max-streams-uni").help("Number of allowed concurrent streams").value_name("STREAMS").default_value("100"))
+        .arg(Arg::new("max-data").long("max-data").help("Connection-wide flow control limit").value_name("BYTES").default_value(flow.initial_max_data.to_string()))
+        .arg(Arg::new("max-window").long("max-window").help("Connection-wide max receiver window").value_name("BYTES").default_value(flow.max_connection_window.to_string()))
+        .arg(Arg::new("max-stream-data").long("max-stream-data").help("Per-stream flow control limit").value_name("BYTES").default_value(flow.initial_max_stream_data_bidi_local.to_string()))
+        .arg(Arg::new("max-stream-window").long("max-stream-window").help("Per-stream max receiver window").value_name("BYTES").default_value(flow.max_stream_window.to_string()))
+        .arg(Arg::new("max-streams-bidi").long("max-streams-bidi").help("Number of allowed concurrent streams").value_name("STREAMS").default_value(flow.initial_max_streams_bidi.to_string()))
+        .arg(Arg::new("max-streams-uni").long("max-streams-uni").help("Number of allowed concurrent streams").value_name("STREAMS").default_value(flow.initial_max_streams_uni.to_string()))
         .arg(Arg::new("idle-timeout").long("idle-timeout").help("Idle timeout in milliseconds").value_name("TIMEOUT").default_value("30000"))
         .arg(Arg::new("http-version").long("http-version").help("HTTP version to use").value_name("VERSION").default_value("all"))
         .arg(Arg::new("early-data").long("early-data").help("Enable sending early data.").action(ArgAction::SetTrue))
@@ -561,6 +550,35 @@ mod tests {
         assert_eq!(datagrams.data, "hello");
         let mut config = quiche::Config::new(quiche::PROTOCOL_VERSION)?;
         common.configure(&mut config, 1350)?;
+        Ok(())
+    }
+
+    #[test]
+    fn cli_flow_control_defaults_and_overrides() -> Result<(), Error> {
+        let defaults =
+            parse(client_command(), &["quiche-client", "https://example.org/"])?;
+        assert_eq!(
+            CommonArgs::from_args(&defaults)?.flow,
+            quiche::FlowControlLimits::default()
+        );
+        let parsed = parse(client_command(), &[
+            "quiche-client",
+            "--max-data=0",
+            "--max-stream-data=123",
+            "--max-streams-bidi=7",
+            "https://example.org/",
+        ])?;
+        assert_eq!(
+            CommonArgs::from_args(&parsed)?.flow,
+            quiche::FlowControlLimits {
+                initial_max_data: 0,
+                initial_max_stream_data_bidi_local: 123,
+                initial_max_stream_data_bidi_remote: 123,
+                initial_max_stream_data_uni: 123,
+                initial_max_streams_bidi: 7,
+                ..Default::default()
+            }
+        );
         Ok(())
     }
 
