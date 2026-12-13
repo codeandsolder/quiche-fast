@@ -37,7 +37,6 @@ use super::ClientState;
 use super::CloseTriggerFrames;
 use super::ConnectionSummary;
 use super::ParsedArgs;
-use super::QUIC_VERSION;
 use super::action_queue::ActionQueue;
 use super::parse_args;
 use super::parse_streams;
@@ -48,10 +47,10 @@ fn create_config(
     args: &Config, should_log_keys: bool,
 ) -> std::result::Result<quiche::Config, ClientError> {
     // Create the configuration for the QUIC connection.
-    let mut config = quiche::Config::new(QUIC_VERSION)
+    let mut config = quiche::Config::new(quiche::PROTOCOL_VERSION)
         .map_err(|error| ClientError::Other(error.to_string()))?;
 
-    super::transport_settings(args, true)
+    args.transport
         .apply(&mut config)
         .map_err(|error| ClientError::Other(error.to_string()))?;
     if should_log_keys {
@@ -195,7 +194,6 @@ fn create_connection(
         bind_addr,
         peer_addr,
     } = parse_args(&args)?;
-    let io = SyncIo::bind(bind_addr)?;
     let keylog = std::env::var_os("SSLKEYLOGFILE")
         .map(|path| {
             std::fs::OpenOptions::new()
@@ -208,6 +206,7 @@ fn create_connection(
         })
         .transpose()?;
     let mut config = create_config(&args, keylog.is_some())?;
+    let io = SyncIo::bind(bind_addr, config.max_send_udp_payload_size())?;
     let mut scid_bytes = [0; quiche::MAX_CONN_ID_LEN];
     btls::rand::rand_bytes(&mut scid_bytes)
         .map_err(|error| ClientError::Other(error.to_string()))?;

@@ -107,8 +107,9 @@ pub struct TransportSettings {
     pub pmtud_max_probes: u8,
     /// Enable `HyStart`++ for Reno/CUBIC.
     pub enable_hystart: bool,
-    /// Enable packet pacing; the socket runtime must honor release times.
-    pub enable_pacing: bool,
+    /// Override packet pacing; `None` retains the runtime's default.
+    /// The socket runtime must honor release times when pacing is enabled.
+    pub enable_pacing: Option<bool>,
     /// Maximum pacing rate in bytes per second.
     pub max_pacing_rate: Option<u64>,
     /// Send advisory `STREAMS_BLOCKED` frames.
@@ -160,8 +161,7 @@ impl Default for TransportSettings {
             discover_path_mtu: false,
             pmtud_max_probes: crate::pmtud::Config::default().max_probes,
             enable_hystart: recovery.hystart,
-            // A runtime opts in when it can honor the release schedule.
-            enable_pacing: false,
+            enable_pacing: None,
             max_pacing_rate: recovery.max_pacing_rate,
             enable_send_streams_blocked: options.enable_send_streams_blocked,
             grease: options.grease,
@@ -216,7 +216,9 @@ impl TransportSettings {
         config.discover_pmtu(self.discover_path_mtu);
         config.set_pmtud_max_probes(self.pmtud_max_probes);
         config.enable_hystart(self.enable_hystart);
-        config.enable_pacing(self.enable_pacing);
+        if let Some(pacing) = self.enable_pacing {
+            config.enable_pacing(pacing);
+        }
         config.recovery.max_pacing_rate = self.max_pacing_rate;
         config.set_enable_send_streams_blocked(self.enable_send_streams_blocked);
         config.grease(self.grease);
@@ -241,6 +243,21 @@ mod tests {
     use crate::test_utils::Pipe;
 
     #[test]
+    fn unspecified_pacing_preserves_runtime_policy() -> Result<()> {
+        let mut config = Pipe::default_config("cubic")?;
+        let settings = TransportSettings::default();
+        for expected in [true, false] {
+            config.enable_pacing(expected);
+            settings.apply(&mut config)?;
+            let mut pipe = Pipe::with_config(&mut config)?;
+            pipe.handshake()?;
+            assert_eq!(pipe.client.pacing_enabled(), expected);
+            assert_eq!(pipe.server.pacing_enabled(), expected);
+        }
+        Ok(())
+    }
+
+    #[test]
     fn transport_profile_negotiates_and_replaces_connection_policy() -> Result<()>
     {
         let mut config = Pipe::default_config("cubic")?;
@@ -251,7 +268,7 @@ mod tests {
             ack_delay_exponent: 5,
             max_ack_delay: 17,
             disable_active_migration: true,
-            enable_pacing: true,
+            enable_pacing: Some(true),
             ..Default::default()
         };
         settings.apply(&mut config)?;
@@ -274,7 +291,7 @@ mod tests {
         settings.max_idle_timeout_ms = None;
         settings.active_connection_id_limit = 0;
         settings.disable_active_migration = false;
-        settings.enable_pacing = false;
+        settings.enable_pacing = Some(false);
         settings.apply(&mut config)?;
         let mut pipe = Pipe::with_config(&mut config)?;
         pipe.handshake()?;

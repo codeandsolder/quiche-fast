@@ -222,17 +222,19 @@ fn config_from_matches(matches: &ArgMatches) -> Result<Config, String> {
         h3i::config::Config::new(authority).map_err(|error| error.to_string())?;
     library.endpoint.connect_to = matches.get_one("connect-to").copied();
     library.endpoint.source_port = optional_number(matches, "source-port", 0);
-    library.tls.omit_sni = matches.get_flag("omit-sni");
-    library.tls.verify_peer = !matches.get_flag("no-verify");
-    library.tls.early_data = matches.get_flag("early-data");
-    library.idle_timeout =
-        optional_number(matches, "idle-timeout", library.idle_timeout);
-    library.send_capacity_factor = optional_number(
+    library.omit_sni = matches.get_flag("omit-sni");
+    library.transport.verify_peer = Some(!matches.get_flag("no-verify"));
+    library.transport.enable_early_data = Some(matches.get_flag("early-data"));
+    library.transport.max_idle_timeout_ms = matches
+        .get_one("idle-timeout")
+        .copied()
+        .or(library.transport.max_idle_timeout_ms);
+    library.transport.send_capacity_factor = optional_number(
         matches,
         "send-capacity-factor",
-        library.send_capacity_factor,
+        library.transport.send_capacity_factor,
     );
-    let flow = &mut library.flow;
+    let flow = &mut library.transport.flow;
     flow.initial_max_data =
         optional_number(matches, "max-data", flow.initial_max_data);
     flow.initial_max_stream_data_bidi_local = optional_number(
@@ -263,7 +265,7 @@ fn config_from_matches(matches: &ArgMatches) -> Result<Config, String> {
         optional_number(matches, "max-stream-window", flow.max_stream_window);
     if matches.get_flag("enable-dgram") {
         let defaults = DatagramQueueLimits::default();
-        library.datagrams = Some(DatagramQueueLimits {
+        library.transport.datagrams = Some(DatagramQueueLimits {
             receive: optional_number(
                 matches,
                 "dgram-recv-queue-len",
@@ -431,9 +433,12 @@ mod config_tests {
         let defaults = config_from_matches(
             &command().try_get_matches_from(["h3i", "example.org"])?,
         )?;
-        assert_eq!(defaults.library.flow.initial_max_data, 10_000_000);
-        assert_eq!(defaults.library.flow.initial_max_stream_data_uni, 1_000_000);
-        assert!(defaults.library.datagrams.is_none());
+        assert_eq!(defaults.library.transport.flow.initial_max_data, 10_000_000);
+        assert_eq!(
+            defaults.library.transport.flow.initial_max_stream_data_uni,
+            1_000_000
+        );
+        assert!(defaults.library.transport.datagrams.is_none());
         let matches = command().try_get_matches_from([
             "h3i",
             "example.org:8443",
@@ -456,15 +461,17 @@ mod config_tests {
             "[::1]:4433"
         );
         assert_eq!(library.endpoint.source_port, 12_345);
-        assert!(
-            library.tls.omit_sni &&
-                library.tls.early_data &&
-                !library.tls.verify_peer
-        );
-        assert_eq!(library.flow.initial_max_data, 32);
-        assert_eq!(library.flow.initial_max_stream_data_uni, 123);
+        assert!(library.omit_sni);
+        assert_eq!(library.transport.enable_early_data, Some(true));
+        assert_eq!(library.transport.verify_peer, Some(false));
+        assert_eq!(library.transport.flow.initial_max_data, 32);
+        assert_eq!(library.transport.flow.initial_max_stream_data_uni, 123);
         assert_eq!(
-            library.datagrams.as_ref().map(|queues| queues.receive),
+            library
+                .transport
+                .datagrams
+                .as_ref()
+                .map(|queues| queues.receive),
             Some(10)
         );
         assert_eq!(

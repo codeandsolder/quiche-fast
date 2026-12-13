@@ -60,7 +60,7 @@ async fn main() -> tokio_quiche::QuicResult<()> {
     quic_settings.transport.initial_congestion_window_packets =
         args.initial_cwnd_packets;
     quic_settings.transport.enable_hystart = !args.disable_hystart;
-    quic_settings.transport.enable_pacing = args.enable_pacing;
+    quic_settings.transport.enable_pacing = Some(args.enable_pacing);
     quic_settings.transport.max_pacing_rate =
         (args.max_pacing_rate > 0).then_some(args.max_pacing_rate);
 

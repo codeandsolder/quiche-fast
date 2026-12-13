@@ -62,7 +62,7 @@
 //!    const STREAM_ID: u64 = 0;
 //!
 //!    let mut config = Config::new("blog.cloudflare.com").unwrap();
-//!    config.idle_timeout = 2000;
+//!    config.transport.max_idle_timeout_ms = Some(2000);
 //!
 //!    let headers = vec![
 //!        Header::new(b":method", b"POST"),

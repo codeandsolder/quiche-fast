@@ -154,7 +154,7 @@ impl Args for CommonArgs {
                         send: 1000,
                     }
                 }),
-                enable_pacing: true,
+                enable_pacing: Some(true),
                 ..Default::default()
             },
             datagrams,
@@ -182,7 +182,7 @@ impl Default for CommonArgs {
                 max_idle_timeout_ms: Some(30_000),
                 datagrams: None,
                 enable_early_data: Some(false),
-                enable_pacing: true,
+                enable_pacing: Some(true),
                 ..Default::default()
             },
             datagrams: None,

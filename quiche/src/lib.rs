@@ -972,12 +972,26 @@ impl Config {
             .clamp(transport_params::MIN_UDP_PAYLOAD_SIZE, octets::MAX_VAR_INT);
     }
 
+    /// Returns the configured maximum receive UDP payload size advertised
+    /// to the peer, before any connection-specific changes.
+    #[must_use = "the value bounds receive buffer sizing"]
+    pub const fn max_recv_udp_payload_size(&self) -> u64 {
+        self.local_transport_params.max_udp_payload_size
+    }
+
     /// Sets the maximum outgoing UDP payload size.
     ///
     /// The default and minimum value is `1200`; the maximum is `65527`.
     pub fn set_max_send_udp_payload_size(&mut self, v: usize) {
         self.recovery.max_send_udp_payload_size =
             v.clamp(MIN_CLIENT_INITIAL_LEN, MAX_SEND_UDP_PAYLOAD_SIZE);
+    }
+
+    /// Returns the configured maximum send UDP payload size, after protocol
+    /// clamping and before connection-specific PMTU and peer negotiation.
+    #[must_use = "the value bounds send buffer sizing"]
+    pub const fn max_send_udp_payload_size(&self) -> usize {
+        self.recovery.max_send_udp_payload_size
     }
 
     /// Configure all initial stream and connection credit and receive window

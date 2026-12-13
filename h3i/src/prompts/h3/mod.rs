@@ -143,7 +143,10 @@ impl Prompter {
     pub fn with_config(config: &Config) -> Self {
         Self {
             host_port: config.endpoint.authority().to_owned(),
-            idle_timeout: config.idle_timeout,
+            idle_timeout: config
+                .transport
+                .max_idle_timeout_ms
+                .unwrap_or_default(),
             bidi_sid_alloc: StreamIdAllocator { id: 0 },
             uni_sid_alloc: StreamIdAllocator { id: 2 },
         }

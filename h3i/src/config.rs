@@ -121,38 +121,16 @@ impl Endpoint {
     }
 }
 
-/// TLS identity, verification and early-data policy.
-#[derive(Clone)]
-pub struct TlsSettings {
-    pub omit_sni: bool,
-    pub verify_peer: bool,
-    pub early_data: bool,
-}
-
-impl Default for TlsSettings {
-    fn default() -> Self {
-        Self {
-            omit_sni: false,
-            verify_peer: true,
-            early_data: false,
-        }
-    }
-}
-
 /// Server details and QUIC connection properties.
 #[derive(Clone)]
 pub struct Config {
     pub endpoint: Endpoint,
-    pub tls: TlsSettings,
-    /// Idle timeout in milliseconds.
-    pub idle_timeout: u64,
-    /// Multiplier applied to the connection's send capacity.
-    pub send_capacity_factor: f64,
-    pub flow: quiche::FlowControlLimits,
+    /// Suppress the TLS server-name extension.
+    pub omit_sni: bool,
+    /// Shared wire configuration for synchronous and asynchronous clients.
+    pub transport: quiche::TransportSettings,
     /// Serialized session for resumption.
     pub session: Option<Vec<u8>>,
-    /// Datagram support is enabled when queues are supplied.
-    pub datagrams: Option<quiche::DatagramQueueLimits>,
 }
 
 impl Config {
@@ -164,12 +142,17 @@ impl Config {
     pub fn new(authority: &str) -> io::Result<Self> {
         Ok(Self {
             endpoint: Endpoint::new(authority)?,
-            tls: TlsSettings::default(),
-            idle_timeout: 5_000,
-            send_capacity_factor: 1.0,
-            flow: quiche::FlowControlLimits::default(),
+            omit_sni: false,
+            transport: quiche::TransportSettings {
+                max_idle_timeout_ms: Some(5_000),
+                datagrams: None,
+                verify_peer: Some(true),
+                enable_early_data: Some(false),
+                enable_send_streams_blocked: true,
+                grease: false,
+                ..Default::default()
+            },
             session: None,
-            datagrams: None,
         })
     }
 
@@ -178,8 +161,8 @@ impl Config {
     /// # Errors
     /// Returns invalid input for a non-finite or negative capacity factor.
     pub fn validate(&self) -> io::Result<()> {
-        if !self.send_capacity_factor.is_finite() ||
-            self.send_capacity_factor < 0.0
+        if !self.transport.send_capacity_factor.is_finite() ||
+            self.transport.send_capacity_factor < 0.0
         {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
@@ -232,16 +215,16 @@ mod tests {
         }
         let mut config = Config::new("example.org")?;
         for factor in [f64::NAN, f64::INFINITY, -1.0] {
-            config.send_capacity_factor = factor;
+            config.transport.send_capacity_factor = factor;
             assert!(config.validate().is_err());
         }
-        config.send_capacity_factor = 0.0;
+        config.transport.send_capacity_factor = 0.0;
         config.validate()?;
         config.session = Some(vec![1, 2, 3]);
-        config.datagrams = Some(quiche::DatagramQueueLimits::default());
+        config.transport.datagrams = Some(quiche::DatagramQueueLimits::default());
         let cloned = config.clone();
         assert_eq!(cloned.session, config.session);
-        assert_eq!(cloned.datagrams, config.datagrams);
+        assert_eq!(cloned.transport.datagrams, config.transport.datagrams);
         Ok(())
     }
 }

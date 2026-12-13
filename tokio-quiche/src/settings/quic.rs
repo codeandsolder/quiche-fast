@@ -64,7 +64,6 @@ pub struct QuicSettings {
     /// variants require the `qlog-gzip` and `qlog-zstd` Cargo features
     /// (both enabled by default); builds that disable those features
     /// cannot reference the corresponding variant.
-    #[serde(default)]
     pub qlog_compression: QlogCompression,
 
     /// Optionally enables expensive versions of the
@@ -103,7 +102,6 @@ pub struct QuicSettings {
     /// capacity. The client router also validates this setting.
     ///
     /// Defaults to 1024 connections.
-    #[serde(default = "QuicSettings::default_listen_backlog")]
     pub listen_backlog: usize,
 
     /// Configures whether the IO worker borrows its egress scratch buffer from
@@ -117,23 +115,7 @@ pub struct QuicSettings {
     /// runtime fallback.
     ///
     /// Defaults to `true`.
-    #[serde(default = "QuicSettings::default_pool_send_buffer")]
     pub pool_send_buffer: bool,
-}
-
-impl QuicSettings {
-    #[inline]
-    const fn default_pool_send_buffer() -> bool {
-        true
-    }
-
-    #[inline]
-    const fn default_listen_backlog() -> usize {
-        // With a worst-case one-minute timeout and 4096 concurrent handshakes,
-        // at least 70 connections are dequeued per second. A backlog of 1024
-        // therefore limits queueing latency to about 15 seconds.
-        1024
-    }
 }
 
 impl Default for QuicSettings {
@@ -147,8 +129,10 @@ impl Default for QuicSettings {
             enable_expensive_packet_count_metrics: false,
             capture_quiche_logs: false,
             handshake_timeout: None,
-            listen_backlog: Self::default_listen_backlog(),
-            pool_send_buffer: Self::default_pool_send_buffer(),
+            // With 4096 concurrent handshakes and a minute-long timeout,
+            // a 1024-entry queue bounds the queueing latency to about 15 s.
+            listen_backlog: 1024,
+            pool_send_buffer: true,
         }
     }
 }
@@ -208,7 +192,7 @@ mod test {
         assert!(settings.transport.datagrams.is_none());
         assert_eq!(settings.transport.verify_peer, Some(false));
         assert_eq!(settings.transport.enable_early_data, Some(true));
-        assert!(settings.transport.enable_pacing);
+        assert_eq!(settings.transport.enable_pacing, Some(true));
         assert_eq!(settings.transport.initial_rtt_ms, 123);
         assert_eq!(settings.transport.alpn, [b"h3".to_vec(), b"hq".to_vec()]);
         let encoded = serde_json::to_value(&settings)?;

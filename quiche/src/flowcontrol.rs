@@ -77,8 +77,8 @@ impl Default for FlowControlLimits {
             initial_max_stream_data_uni: 1_000_000,
             initial_max_streams_bidi: 100,
             initial_max_streams_uni: 100,
-            max_connection_window: 24 * 1024 * 1024,
-            max_stream_window: 16 * 1024 * 1024,
+            max_connection_window: crate::MAX_CONNECTION_WINDOW,
+            max_stream_window: crate::stream::MAX_STREAM_WINDOW,
         }
     }
 }

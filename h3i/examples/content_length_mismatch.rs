@@ -18,7 +18,7 @@ const STREAM_ID: u64 = 0;
 /// cloudflare-quic.com.
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut config = Config::new("cloudflare-quic.com")?;
-    config.idle_timeout = 2000;
+    config.transport.max_idle_timeout_ms = Some(2000);
 
     let headers = vec![
         Header::new(b":method", b"POST"),
