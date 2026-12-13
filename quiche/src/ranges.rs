@@ -407,7 +407,7 @@ mod tests {
             let mut model = [false; 32];
             let mut rng = 0x1234_5678_u32;
             for step in 0..2048 {
-                rng = rng.wrapping_mul(1664525).wrapping_add(1013904223);
+                rng = rng.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
                 let start = ((rng >> 16) % 32) as usize;
                 if step % 7 == 0 {
                     actual.remove_until(start as u64);

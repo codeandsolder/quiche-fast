@@ -964,9 +964,8 @@ impl Http3Conn {
         index: &str, request: &[quiche::h3::Header],
     ) -> Option<PartialResponse> {
         info!(
-            "{} got request {:?} on stream {stream_id}",
-            conn.trace_id(),
-            request
+            "{} got request {request:?} on stream {stream_id}",
+            conn.trace_id()
         );
         self.largest_processed_request =
             self.largest_processed_request.max(stream_id);
