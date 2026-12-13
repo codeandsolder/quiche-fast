@@ -68,31 +68,6 @@ use quiche::h3::Error;
 use quiche::h3::NameValue;
 use quiche::h3::frame::Frame as QFrame;
 
-const MAX_DATAGRAM_SIZE: usize = 1350;
-const QUIC_VERSION: u32 = 1;
-
-/// Shared wire policy for the two I/O runtimes. Pacing is selected by the
-/// runtime: the synchronous socket honors quiche's send deadlines; Tokio
-/// retains its runtime-specific opt-in pacing policy.
-fn transport_settings(
-    args: &Config, enable_pacing: bool,
-) -> quiche::TransportSettings {
-    quiche::TransportSettings {
-        max_idle_timeout_ms: Some(args.idle_timeout),
-        send_capacity_factor: args.send_capacity_factor,
-        flow: args.flow,
-        datagrams: args.datagrams,
-        verify_peer: Some(args.tls.verify_peer),
-        enable_early_data: Some(args.tls.early_data),
-        max_recv_udp_payload_size: MAX_DATAGRAM_SIZE,
-        max_send_udp_payload_size: MAX_DATAGRAM_SIZE,
-        enable_send_streams_blocked: true,
-        grease: false,
-        enable_pacing,
-        ..Default::default()
-    }
-}
-
 fn handle_qlog(
     streamer: &mut QlogStreamer, qlog_frame: Http3Frame, stream_id: u64,
 ) {
@@ -517,7 +492,7 @@ pub(crate) fn parse_args(
     Ok(ParsedArgs {
         peer_addr,
         bind_addr,
-        connect_url: (!args.tls.omit_sni).then(|| args.endpoint.host()),
+        connect_url: (!args.omit_sni).then(|| args.endpoint.host()),
     })
 }
 

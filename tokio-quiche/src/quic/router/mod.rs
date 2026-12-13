@@ -430,7 +430,7 @@ where
     fn poll_recv_from(
         &mut self, cx: &mut Context<'_>,
     ) -> Poll<io::Result<Incoming>> {
-        let mut buf = Vec::with_capacity(datagram_socket::MAX_DATAGRAM_SIZE);
+        let mut buf = Vec::with_capacity(self.config.receive_buffer_capacity());
         // We use ReadBuf's ability to write to uninitialized memory to avoid
         // the cost of having to initialize the Vec.
         let mut read_buf = tokio::io::ReadBuf::uninit(buf.spare_capacity_mut());
@@ -728,10 +728,11 @@ mod tests {
         host_port: &str, wait_before_close: Option<Duration>,
     ) -> crate::QuicResult<()> {
         let mut h3i_config = h3i::config::Config::new("test.com")?;
-        h3i_config.idle_timeout = 2000;
+        h3i_config.transport.max_idle_timeout_ms = Some(2000);
         h3i_config.endpoint.connect_to = Some(host_port.parse()?);
-        h3i_config.tls.verify_peer = false;
-        h3i_config.datagrams = Some(quiche::DatagramQueueLimits::default());
+        h3i_config.transport.verify_peer = Some(false);
+        h3i_config.transport.datagrams =
+            Some(quiche::DatagramQueueLimits::default());
 
         let conn_close = h3i::quiche::ConnectionError {
             is_app: true,
@@ -1037,7 +1038,7 @@ mod tests {
     type TestConnStream = ConnStream<NoopDatagramSender, DefaultMetrics>;
 
     fn test_router<R: DatagramSocketRecv>(
-        receiver: R,
+        receiver: R, settings: QuicSettings,
     ) -> crate::QuicResult<(TestRouter<R>, TestConnStream)> {
         let credentials = TestCredentials::new()?;
         let (cert, private_key) = credentials.paths();
@@ -1047,7 +1048,7 @@ mod tests {
             kind: crate::settings::CertificateKind::X509,
         };
         let params = ConnectionParams::new_server(
-            QuicSettings::default(),
+            settings,
             tls_cert_settings,
             Hooks::default(),
         );
@@ -1061,6 +1062,36 @@ mod tests {
             NoopInitialHandler,
             DefaultMetrics,
         ))
+    }
+
+    struct PayloadReceiver(Vec<u8>);
+
+    impl DatagramSocketRecv for PayloadReceiver {
+        fn poll_recv(
+            &mut self, _cx: &mut Context<'_>, buf: &mut tokio::io::ReadBuf<'_>,
+        ) -> Poll<io::Result<()>> {
+            if buf.remaining() < self.0.len() {
+                return Poll::Ready(Err(io::ErrorKind::InvalidData.into()));
+            }
+            buf.put_slice(&self.0);
+            Poll::Ready(Ok(()))
+        }
+    }
+
+    #[test]
+    fn fallback_receive_preserves_large_configured_datagram()
+    -> crate::QuicResult<()> {
+        let payload = vec![0x5a; 4096];
+        let mut settings = QuicSettings::default();
+        settings.transport.max_recv_udp_payload_size = payload.len();
+        let (mut router, _accepts) =
+            test_router(PayloadReceiver(payload.clone()), settings)?;
+        let mut cx = Context::from_waker(std::task::Waker::noop());
+        let Poll::Ready(result) = router.poll_recv_from(&mut cx) else {
+            return Err("ready datagram was not delivered".into());
+        };
+        assert_eq!(result?.buf, payload);
+        Ok(())
     }
 
     struct ErrorReceiver {
@@ -1079,10 +1110,13 @@ mod tests {
     #[test]
     fn fatal_receive_error_terminates_router_and_reaches_accept_stream()
     -> crate::QuicResult<()> {
-        let (mut router, mut accepts) = test_router(ErrorReceiver {
-            kind: io::ErrorKind::PermissionDenied,
-            calls: 0,
-        })?;
+        let (mut router, mut accepts) = test_router(
+            ErrorReceiver {
+                kind: io::ErrorKind::PermissionDenied,
+                calls: 0,
+            },
+            QuicSettings::default(),
+        )?;
         let mut cx = Context::from_waker(std::task::Waker::noop());
         let Poll::Ready(Err(error)) = router.poll_unpin(&mut cx) else {
             return Err("router did not terminate".into());
@@ -1100,10 +1134,13 @@ mod tests {
     async fn transient_receive_errors_back_off_and_shutdown_still_progresses()
     -> crate::QuicResult<()> {
         tokio::time::pause();
-        let (mut router, accepts) = test_router(ErrorReceiver {
-            kind: io::ErrorKind::ConnectionRefused,
-            calls: 0,
-        })?;
+        let (mut router, accepts) = test_router(
+            ErrorReceiver {
+                kind: io::ErrorKind::ConnectionRefused,
+                calls: 0,
+            },
+            QuicSettings::default(),
+        )?;
         let mut cx = Context::from_waker(std::task::Waker::noop());
         assert!(router.poll_unpin(&mut cx).is_pending());
         assert_eq!(router.socket_rx.calls, 1);
@@ -1127,7 +1164,8 @@ mod tests {
 
     #[test]
     fn test_poll_packet_always_ready() -> crate::QuicResult<()> {
-        let (mut ipr, accept_stream) = test_router(AlwaysReadyReceiver)?;
+        let (mut ipr, accept_stream) =
+            test_router(AlwaysReadyReceiver, QuicSettings::default())?;
         let conn_map_cmd_tx = ipr.conn_map_cmd_tx.clone();
         let owner = ipr.conns.allocate_owner()?;
 

@@ -90,7 +90,7 @@ impl Config {
         // Preserve the typed capability set instead of duplicating individual
         // flags. The effective set also respects transport pacing policy.
         let socket_capabilities = if cfg!(feature = "gcongestion") &&
-            !quic_settings.transport.enable_pacing
+            !quic_settings.transport.enable_pacing.unwrap_or(false)
         {
             socket_capabilities.without(SocketCapability::TransmitTime)
         } else {
@@ -112,6 +112,18 @@ impl Config {
             socket_capabilities,
             connection_hook: params.hooks.connection_hook.clone(),
         })
+    }
+
+    /// The fallback receive path must accommodate the configured wire limit.
+    /// Retain the normal Internet MTU buffer as a floor before negotiation and
+    /// cap allocations at the maximum non-jumbogram UDP buffer.
+    pub(crate) fn receive_buffer_capacity(&self) -> usize {
+        usize::try_from(self.core.max_recv_udp_payload_size())
+            .unwrap_or(usize::MAX)
+            .clamp(
+                datagram_socket::MAX_DATAGRAM_SIZE,
+                crate::buf_factory::BufFactory::MAX_BUF_SIZE,
+            )
     }
 
     pub(crate) const fn socket_capabilities(&self) -> SocketCapabilities {
@@ -165,6 +177,9 @@ fn make_quiche_config(
         quiche_config_with_tls(params.tls_cert)?
     };
 
+    // Tokio does not opt into pacing unless requested and the socket supports
+    // it; a raw quiche context otherwise starts with pacing enabled.
+    config.enable_pacing(false);
     params.settings.transport.apply(&mut config)?;
 
     if should_log_keys {

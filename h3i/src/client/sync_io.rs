@@ -38,7 +38,6 @@ use mio::Token;
 use crate::quiche;
 
 use super::ClientError;
-use super::MAX_DATAGRAM_SIZE;
 
 const SOCKET: Token = Token(0);
 const IO_BUDGET: usize = 64;
@@ -64,20 +63,18 @@ impl TxStatus {
 /// A generated packet is owned until the UDP socket accepts the whole packet.
 /// A retry cannot regenerate, overwrite, or split its payload.
 struct PendingDatagram {
-    buffer: [u8; MAX_DATAGRAM_SIZE],
+    buffer: Vec<u8>,
     packet: Option<(usize, quiche::SendInfo)>,
 }
 
-impl Default for PendingDatagram {
-    fn default() -> Self {
+impl PendingDatagram {
+    fn new(capacity: usize) -> Self {
         Self {
-            buffer: [0; MAX_DATAGRAM_SIZE],
+            buffer: vec![0; capacity],
             packet: None,
         }
     }
-}
 
-impl PendingDatagram {
     fn flush_with(
         &mut self, now: Instant,
         mut send: impl FnMut(&[u8], SocketAddr) -> io::Result<usize>,
@@ -120,7 +117,9 @@ pub(super) struct SyncIo {
 }
 
 impl SyncIo {
-    pub(super) fn bind(bind_addr: SocketAddr) -> Result<Self, ClientError> {
+    pub(super) fn bind(
+        bind_addr: SocketAddr, send_capacity: usize,
+    ) -> Result<Self, ClientError> {
         let poll = Poll::new()?;
         let mut socket = mio::net::UdpSocket::bind(bind_addr)?;
         poll.registry()
@@ -133,7 +132,7 @@ impl SyncIo {
             events: Events::with_capacity(16),
             receive_buffer: vec![0; 65_535],
             receive_pending: false,
-            tx: PendingDatagram::default(),
+            tx: PendingDatagram::new(send_capacity),
             writable_interest: false,
         })
     }
@@ -282,7 +281,7 @@ mod tests {
         let at = now + Duration::from_millis(10);
         let to = "127.0.0.1:4433".parse()?;
         let from = "127.0.0.1:4321".parse()?;
-        let mut pending = PendingDatagram::default();
+        let mut pending = PendingDatagram::new(1350);
         pending.buffer[..4].copy_from_slice(b"quic");
         pending.packet = Some((4, quiche::SendInfo { from, to, at }));
         let mut sent = Vec::new();
@@ -323,6 +322,35 @@ mod tests {
     }
 
     #[test]
+    fn larger_datagram_survives_backpressure_without_truncation()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let now = Instant::now();
+        let addr = "127.0.0.1:4433".parse()?;
+        let payload = vec![0x5a; 4096];
+        let mut pending = PendingDatagram::new(payload.len());
+        pending.buffer.copy_from_slice(&payload);
+        pending.packet = Some((payload.len(), quiche::SendInfo {
+            from: addr,
+            to: addr,
+            at: now,
+        }));
+        assert_eq!(
+            pending
+                .flush_with(now, |_, _| Err(io::ErrorKind::WouldBlock.into()))?,
+            Some(TxStatus::Blocked)
+        );
+        assert_eq!(
+            pending.flush_with(now, |bytes, _| {
+                assert_eq!(bytes, payload.as_slice());
+                Ok(bytes.len())
+            })?,
+            None
+        );
+        assert!(pending.packet.is_none());
+        Ok(())
+    }
+
+    #[test]
     fn short_udp_write_does_not_consume_packet()
     -> Result<(), Box<dyn std::error::Error>> {
         let now = Instant::now();
@@ -333,7 +361,7 @@ mod tests {
                 to: addr,
                 at: now,
             })),
-            ..PendingDatagram::default()
+            ..PendingDatagram::new(1350)
         };
         let error = pending
             .flush_with(now, |_, _| Ok(3))

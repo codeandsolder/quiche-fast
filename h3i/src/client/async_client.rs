@@ -114,7 +114,7 @@ pub async fn connect(
 
 fn create_config(args: &H3iConfig) -> QuicSettings {
     let mut quic_settings = QuicSettings::default();
-    quic_settings.transport = super::transport_settings(args, false);
+    quic_settings.transport = args.transport.clone();
     quic_settings.capture_quiche_logs = true;
     quic_settings.keylog_file = std::env::var_os("SSLKEYLOGFILE")
         .and_then(|os_str| os_str.into_string().ok());

@@ -11,7 +11,7 @@ use h3i::config::Config;
 /// attempting to open a 4th stream should fail.
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut config = Config::new("cloudflare-quic.com")?;
-    config.idle_timeout = 2000;
+    config.transport.max_idle_timeout_ms = Some(2000);
 
     // Client-initiated unidirectional stream IDs: 2, 6, 10, 14, ...
     // With max_streams_uni=3 from server, streams 2, 6, 10 should succeed,
