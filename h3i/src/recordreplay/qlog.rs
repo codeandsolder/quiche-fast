@@ -169,15 +169,7 @@ fn record_headers(
             .collect();
         ex_data.insert("h3i_headers".into(), json!(bytes));
     }
-    let headers = headers
-        .iter()
-        .map(|header| HttpHeader {
-            name: Some(String::from_utf8_lossy(header.name()).into_owned()),
-            name_bytes: None,
-            value: Some(String::from_utf8_lossy(header.value()).into_owned()),
-            value_bytes: None,
-        })
-        .collect();
+    let headers = headers.iter().map(NameValue::to_qlog_header).collect();
     frame_event(
         stream_id,
         Http3Frame::Headers { headers, raw: None },

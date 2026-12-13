@@ -767,6 +767,29 @@ pub trait NameValue {
 
     /// Returns the object's value.
     fn value(&self) -> &[u8];
+
+    /// A human-readable representation of the header for logging and reports.
+    /// Invalid UTF-8 is replaced, and valid UTF-8 is borrowed without copying.
+    fn as_lossy_strs(
+        &self,
+    ) -> (std::borrow::Cow<'_, str>, std::borrow::Cow<'_, str>) {
+        (
+            String::from_utf8_lossy(self.name()),
+            String::from_utf8_lossy(self.value()),
+        )
+    }
+
+    /// Convert a header into the textual representation used in qlog events.
+    #[cfg(feature = "qlog")]
+    fn to_qlog_header(&self) -> qlog::events::http3::HttpHeader {
+        let (name, value) = self.as_lossy_strs();
+        qlog::events::http3::HttpHeader {
+            name: Some(name.into_owned()),
+            name_bytes: None,
+            value: Some(value.into_owned()),
+            value_bytes: None,
+        }
+    }
 }
 
 impl<N, V> NameValue for (N, V)
@@ -1628,15 +1651,8 @@ impl Connection {
         );
 
         qlog_with_type!(QLOG_FRAME_CREATED, conn.qlog, q, {
-            let qlog_headers = headers
-                .iter()
-                .map(|h| qlog::events::http3::HttpHeader {
-                    name: Some(String::from_utf8_lossy(h.name()).into_owned()),
-                    name_bytes: None,
-                    value: Some(String::from_utf8_lossy(h.value()).into_owned()),
-                    value_bytes: None,
-                })
-                .collect();
+            let qlog_headers =
+                headers.iter().map(NameValue::to_qlog_header).collect();
 
             let frame = Http3Frame::Headers {
                 headers: qlog_headers,
@@ -3265,15 +3281,8 @@ impl Connection {
         }
 
         qlog_with_type!(QLOG_FRAME_PARSED, conn.qlog, q, {
-            let qlog_headers = headers
-                .iter()
-                .map(|h| qlog::events::http3::HttpHeader {
-                    name: Some(String::from_utf8_lossy(h.name()).into_owned()),
-                    name_bytes: None,
-                    value: Some(String::from_utf8_lossy(h.value()).into_owned()),
-                    value_bytes: None,
-                })
-                .collect();
+            let qlog_headers =
+                headers.iter().map(NameValue::to_qlog_header).collect();
 
             let frame = Http3Frame::Headers {
                 headers: qlog_headers,
@@ -3895,6 +3904,21 @@ mod tests {
     // Transport, HTTP/3, and test fixture failures retain their original
     // error descriptions instead of aborting the test at an unwrap site.
     type TestResult<T = ()> = std::result::Result<T, Box<dyn std::error::Error>>;
+
+    #[test]
+    fn header_text_preserves_valid_utf8_and_replaces_invalid_bytes() {
+        let header = Header::new(b"x-name", b"a\xffb");
+        let (name, value) = header.as_lossy_strs();
+        assert_eq!(name, "x-name");
+        assert_eq!(value, "a\u{fffd}b");
+        assert!(matches!(name, std::borrow::Cow::Borrowed(_)));
+        #[cfg(feature = "qlog")]
+        {
+            let logged = header.to_qlog_header();
+            assert_eq!(logged.name.as_deref(), Some("x-name"));
+            assert_eq!(logged.value.as_deref(), Some("a\u{fffd}b"));
+        }
+    }
 
     #[test]
     /// Make sure that random GREASE values is within the specified limit.

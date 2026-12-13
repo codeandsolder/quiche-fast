@@ -159,15 +159,21 @@ impl StreamExtent for u64 {
     }
 }
 
+fn checked_stream_end(
+    stream_id: u64, offset: u64, length: u64,
+) -> Result<u64, TrackerError> {
+    offset
+        .checked_add(length)
+        .ok_or(TrackerError::StreamEndOverflow {
+            stream_id,
+            offset,
+            length,
+        })
+}
+
 impl StreamExtent for StreamAccess {
     fn extent(&self, stream_id: u64) -> Result<u64, TrackerError> {
-        self.offset.checked_add(self.length).ok_or(
-            TrackerError::StreamEndOverflow {
-                stream_id,
-                offset: self.offset,
-                length: self.length,
-            },
-        )
+        checked_stream_end(stream_id, self.offset, self.length)
     }
 }
 
@@ -177,13 +183,7 @@ impl StreamExtent for QuicStreamObservation {
             Self::Frame { offset, length, .. } => {
                 let offset = offset.unwrap_or_default();
                 let length = length.unwrap_or_default();
-                offset.checked_add(length).ok_or(
-                    TrackerError::StreamEndOverflow {
-                        stream_id,
-                        offset,
-                        length,
-                    },
-                )
+                checked_stream_end(stream_id, offset, length)
             },
             Self::Reset { final_size } => Ok(final_size),
         }

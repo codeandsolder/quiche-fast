@@ -24,8 +24,6 @@
 // NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 // SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-use quiche::h3::NameValue;
-
 use crate::Http3TestError;
 
 pub fn run(
@@ -268,8 +266,7 @@ pub fn run(
                     Ok((stream_id, quiche::h3::Event::Headers { list, .. })) => {
                         info!(
                             "got response headers {:?} on stream id {}",
-                            hdrs_to_strings(&list),
-                            stream_id
+                            list, stream_id
                         );
 
                         test.add_response_headers(stream_id, &list);
@@ -431,15 +428,4 @@ pub fn run(
     }
 
     Ok(())
-}
-
-pub fn hdrs_to_strings(hdrs: &[quiche::h3::Header]) -> Vec<(String, String)> {
-    hdrs.iter()
-        .map(|h| {
-            let name = String::from_utf8_lossy(h.name()).to_string();
-            let value = String::from_utf8_lossy(h.value()).to_string();
-
-            (name, value)
-        })
-        .collect()
 }

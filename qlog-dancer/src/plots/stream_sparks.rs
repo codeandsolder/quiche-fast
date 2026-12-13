@@ -43,6 +43,7 @@ use std::ops::Range;
 
 use tabled::Tabled;
 
+use super::fallible::invalid_chart as invalid_plot_range;
 use crate::datastore::ApplicationProto;
 use crate::datastore::VantagePoint;
 use crate::plots::ChartConfig;
@@ -276,12 +277,9 @@ fn visible_stream_ids(
         .collect()
 }
 
-fn invalid_plot_range(reason: &str) -> io::Error {
-    io::Error::new(io::ErrorKind::InvalidInput, reason.to_string())
-}
-
 /// Bounds use every sample, not the first/last point (qlogs can arrive out
-/// of order). All points and optional clamps must have finite timestamps.
+/// of order). Share clamp validation and degenerate-range padding with the
+/// other plots.
 fn time_range(
     points: impl IntoIterator<Item = f64>, start: Option<f64>, end: Option<f64>,
 ) -> io::Result<Range<f64>> {
@@ -297,43 +295,12 @@ fn time_range(
             None => (time, time),
         });
     }
-    let (mut low, mut high) = bounds.unwrap_or((0.0, 1.0));
-    if let Some(value) = start {
-        low = value;
-    }
-    if let Some(value) = end {
-        if !value.is_finite() {
-            return Err(invalid_plot_range(
-                "spark chart end clamp must be finite",
-            ));
-        }
-        high = high.min(value);
-    }
-    if !low.is_finite() || !high.is_finite() || low > high {
-        return Err(invalid_plot_range(
-            "spark chart time range is nonfinite or reversed",
-        ));
-    }
-    if low >= high {
-        let padding = (low.abs() * f64::EPSILON * 64.0).max(1.0);
-        let shifted_low = low - padding;
-        let shifted_high = high + padding;
-        if shifted_low.is_finite() && shifted_low < high {
-            low = shifted_low;
-        }
-        if shifted_high.is_finite() && shifted_high > low {
-            high = shifted_high;
-        }
-        if low >= high {
-            low = low.next_down();
-        }
-    }
-    if !low.is_finite() || !high.is_finite() || low >= high {
-        return Err(invalid_plot_range(
-            "spark chart time range cannot be represented",
-        ));
-    }
-    Ok(low..high)
+    let (low, high) = bounds.unwrap_or((0.0, 1.0));
+    super::fallible::checked_time_range(low, high, &ClampParams {
+        start,
+        end,
+        stream_y_max: None,
+    })
 }
 
 /// Avoid allocating for chronologically ordered traces; otherwise sort
