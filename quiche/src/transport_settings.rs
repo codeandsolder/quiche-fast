@@ -105,13 +105,13 @@ pub struct TransportSettings {
     /// Failed PMTU probes per size before rejection; zero uses the core
     /// default.
     pub pmtud_max_probes: u8,
-    /// Enable HyStart++ for Reno/CUBIC.
+    /// Enable `HyStart`++ for Reno/CUBIC.
     pub enable_hystart: bool,
     /// Enable packet pacing; the socket runtime must honor release times.
     pub enable_pacing: bool,
     /// Maximum pacing rate in bytes per second.
     pub max_pacing_rate: Option<u64>,
-    /// Send advisory STREAMS_BLOCKED frames.
+    /// Send advisory `STREAMS_BLOCKED` frames.
     pub enable_send_streams_blocked: bool,
     /// Send GREASE values.
     pub grease: bool,
@@ -123,7 +123,7 @@ pub struct TransportSettings {
     pub ack_delay_exponent: u64,
     /// Advertised maximum ACK delay in milliseconds.
     pub max_ack_delay: u64,
-    /// Maximum queued PATH_CHALLENGE frames.
+    /// Maximum queued `PATH_CHALLENGE` frames.
     pub max_path_challenge_recv_queue_len: usize,
     /// Initial stateless reset token (server only).
     pub stateless_reset_token: Option<u128>,

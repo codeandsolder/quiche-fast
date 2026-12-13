@@ -64,7 +64,7 @@ pub struct QuicSettings {
     /// variants require the `qlog-gzip` and `qlog-zstd` Cargo features
     /// (both enabled by default); builds that disable those features
     /// cannot reference the corresponding variant.
-    #[serde(default, deny_unknown_fields)]
+    #[serde(default)]
     pub qlog_compression: QlogCompression,
 
     /// Optionally enables expensive versions of the
