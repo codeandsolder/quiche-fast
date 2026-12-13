@@ -60,7 +60,7 @@ where
 {
     let mut settings = QuicSettings::default();
     settings.handshake_timeout = Some(Duration::from_millis(100));
-    settings.max_idle_timeout = Some(Duration::from_secs(10));
+    settings.transport.max_idle_timeout_ms = Some(10_000);
     let params = tokio_quiche::ConnectionParams::new_client(
         settings,
         None,
@@ -188,7 +188,7 @@ async fn test_handshake_duration_ioworker() -> QuicResult<()> {
     });
 
     let mut quic_settings = QuicSettings::default();
-    quic_settings.max_idle_timeout = Some(Duration::from_secs(5));
+    quic_settings.transport.max_idle_timeout_ms = Some(5_000);
     quic_settings.handshake_timeout = Some(HANDSHAKE_TIMEOUT);
 
     let mut http3_settings = Http3Settings::default();
@@ -317,7 +317,7 @@ async fn test_post_accept_timeout() -> QuicResult<()> {
     // Since this is longer than the H3Driver's post-accept timeout, if
     // the connection fails we know that it's from the
     // post-accept timeout rather than Quiche's idle timeout.
-    quic_settings.max_idle_timeout = Some(Duration::from_secs(5));
+    quic_settings.transport.max_idle_timeout_ms = Some(5_000);
 
     let mut http3_settings = Http3Settings::default();
     http3_settings.post_accept_timeout = Some(POST_ACCEPT_TIMEOUT);
@@ -386,7 +386,7 @@ async fn test_post_accept_timeout_is_reset() -> QuicResult<()> {
     // Since this is longer than the H3Driver's post-accept timeout, if
     // the connection fails we know that it's from the
     // post-accept timeout rather than Quiche's idle timeout.
-    quic_settings.max_idle_timeout = Some(Duration::from_secs(5));
+    quic_settings.transport.max_idle_timeout_ms = Some(5_000);
 
     let mut http3_settings = Http3Settings::default();
     http3_settings.post_accept_timeout = Some(POST_ACCEPT_TIMEOUT);

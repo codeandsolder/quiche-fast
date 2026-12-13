@@ -89,7 +89,7 @@ async fn check_resumed_requests(retry: bool) -> QuicResult<()> {
 
     let context_clone = context.clone();
     let mut quic_settings = QuicSettings::default();
-    quic_settings.enable_early_data = true;
+    quic_settings.transport.enable_early_data = Some(true);
     quic_settings.disable_client_ip_validation = !retry;
     let (handler_tx, mut handler_rx) = mpsc::unbounded_channel();
     let (url, _) = start_server_with_settings(
@@ -302,11 +302,11 @@ struct EarlyDataServer {
 impl EarlyDataServer {
     async fn start(handshake_timeout: Duration) -> QuicResult<Self> {
         let mut quic_settings = QuicSettings::default();
-        quic_settings.enable_early_data = true;
+        quic_settings.transport.enable_early_data = Some(true);
         quic_settings.disable_client_ip_validation = true;
         quic_settings.handshake_timeout = Some(handshake_timeout);
         // The client keeps sending packets, so the idle timeout never fires.
-        quic_settings.max_idle_timeout = Some(Duration::from_secs(60));
+        quic_settings.transport.max_idle_timeout_ms = Some(60_000);
 
         let recv_early_data_request = Arc::new(AtomicBool::new(false));
 

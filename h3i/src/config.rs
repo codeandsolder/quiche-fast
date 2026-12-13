@@ -139,22 +139,6 @@ impl Default for TlsSettings {
     }
 }
 
-/// Queue limits for enabled QUIC DATAGRAM support.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct DatagramQueues {
-    pub receive: usize,
-    pub send: usize,
-}
-
-impl Default for DatagramQueues {
-    fn default() -> Self {
-        Self {
-            receive: 65_536,
-            send: 65_536,
-        }
-    }
-}
-
 /// Server details and QUIC connection properties.
 #[derive(Clone)]
 pub struct Config {
@@ -168,7 +152,7 @@ pub struct Config {
     /// Serialized session for resumption.
     pub session: Option<Vec<u8>>,
     /// Datagram support is enabled when queues are supplied.
-    pub datagrams: Option<DatagramQueues>,
+    pub datagrams: Option<quiche::DatagramQueueLimits>,
 }
 
 impl Config {
@@ -209,7 +193,6 @@ impl Config {
 #[cfg(test)]
 mod tests {
     use super::Config;
-    use super::DatagramQueues;
     use super::Endpoint;
 
     #[test]
@@ -255,7 +238,7 @@ mod tests {
         config.send_capacity_factor = 0.0;
         config.validate()?;
         config.session = Some(vec![1, 2, 3]);
-        config.datagrams = Some(DatagramQueues::default());
+        config.datagrams = Some(quiche::DatagramQueueLimits::default());
         let cloned = config.clone();
         assert_eq!(cloned.session, config.session);
         assert_eq!(cloned.datagrams, config.datagrams);

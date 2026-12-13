@@ -56,11 +56,12 @@ async fn main() -> tokio_quiche::QuicResult<()> {
     let mut quic_settings = QuicSettings::default();
     quic_settings.capture_quiche_logs = true;
     quic_settings.qlog_dir = std::env::var("QLOGDIR").ok();
-    quic_settings.cc_algorithm = args.cc_algorithm;
-    quic_settings.initial_congestion_window_packets = args.initial_cwnd_packets;
-    quic_settings.enable_hystart = !args.disable_hystart;
-    quic_settings.enable_pacing = args.enable_pacing;
-    quic_settings.max_pacing_rate =
+    quic_settings.transport.cc_algorithm = args.cc_algorithm.parse()?;
+    quic_settings.transport.initial_congestion_window_packets =
+        args.initial_cwnd_packets;
+    quic_settings.transport.enable_hystart = !args.disable_hystart;
+    quic_settings.transport.enable_pacing = args.enable_pacing;
+    quic_settings.transport.max_pacing_rate =
         (args.max_pacing_rate > 0).then_some(args.max_pacing_rate);
 
     let listeners = listen(

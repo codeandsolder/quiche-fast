@@ -45,7 +45,7 @@ use clap::ArgAction;
 use clap::ArgMatches;
 use clap::Command;
 use clap::value_parser;
-use h3i::config::DatagramQueues;
+use quiche::DatagramQueueLimits;
 use std::path::Path;
 use std::path::PathBuf;
 
@@ -262,8 +262,8 @@ fn config_from_matches(matches: &ArgMatches) -> Result<Config, String> {
     flow.max_stream_window =
         optional_number(matches, "max-stream-window", flow.max_stream_window);
     if matches.get_flag("enable-dgram") {
-        let defaults = DatagramQueues::default();
-        library.datagrams = Some(DatagramQueues {
+        let defaults = DatagramQueueLimits::default();
+        library.datagrams = Some(DatagramQueueLimits {
             receive: optional_number(
                 matches,
                 "dgram-recv-queue-len",

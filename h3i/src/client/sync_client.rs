@@ -36,7 +36,6 @@ use super::ClientError;
 use super::ClientState;
 use super::CloseTriggerFrames;
 use super::ConnectionSummary;
-use super::MAX_DATAGRAM_SIZE;
 use super::ParsedArgs;
 use super::QUIC_VERSION;
 use super::action_queue::ActionQueue;
@@ -52,28 +51,9 @@ fn create_config(
     let mut config = quiche::Config::new(QUIC_VERSION)
         .map_err(|error| ClientError::Other(error.to_string()))?;
 
-    config.verify_peer(args.tls.verify_peer);
-    config
-        .set_application_protos(&[b"h3"])
+    super::transport_settings(args, true)
+        .apply(&mut config)
         .map_err(|error| ClientError::Other(error.to_string()))?;
-    config.set_max_idle_timeout(args.idle_timeout);
-    config.set_send_capacity_factor(args.send_capacity_factor);
-    config.set_max_recv_udp_payload_size(MAX_DATAGRAM_SIZE);
-    config.set_max_send_udp_payload_size(MAX_DATAGRAM_SIZE);
-    config.set_flow_control_limits(args.flow);
-    config.set_disable_active_migration(true);
-    config.set_active_connection_id_limit(0);
-
-    config.set_enable_send_streams_blocked(true);
-    config.grease(false);
-
-    if args.tls.early_data {
-        config.enable_early_data();
-    }
-
-    if let Some(queues) = &args.datagrams {
-        config.enable_dgram(true, queues.receive, queues.send);
-    }
     if should_log_keys {
         config.log_keys();
     }

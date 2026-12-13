@@ -439,7 +439,9 @@ pub const MAX_CONN_ID_LEN: usize = packet::MAX_CID_LEN as usize;
 pub const MIN_CLIENT_INITIAL_LEN: usize = 1200;
 
 /// The default initial RTT.
-const DEFAULT_INITIAL_RTT: Duration = Duration::from_millis(333);
+const DEFAULT_INITIAL_RTT_MS: u64 = 333;
+const DEFAULT_INITIAL_RTT: Duration =
+    Duration::from_millis(DEFAULT_INITIAL_RTT_MS);
 
 const PAYLOAD_MIN_LEN: usize = 4;
 
@@ -10475,6 +10477,8 @@ pub use crate::transport_params::MAX_ACK_DELAY_EXPONENT;
 pub use crate::transport_params::TransportParams;
 pub use crate::transport_params::UnknownTransportParameter;
 pub use crate::transport_params::UnknownTransportParameters;
+pub use crate::transport_settings::DatagramQueueLimits;
+pub use crate::transport_settings::TransportSettings;
 
 pub use crate::buffers::BufFactory;
 pub use crate::buffers::BufSplit;
@@ -10506,6 +10510,7 @@ pub(crate) mod scale;
 mod stream;
 mod tls;
 pub(crate) mod transport_params;
+mod transport_settings;
 /// Shared bounded rolling maximum used by recovery and runtime telemetry.
 #[doc(hidden)]
 pub mod windowed_filter;

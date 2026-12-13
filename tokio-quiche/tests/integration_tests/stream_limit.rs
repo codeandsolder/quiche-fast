@@ -54,7 +54,7 @@ async fn test_bidi_stream_limit_reached() -> QuicResult<()> {
     const MAX_STREAMS: u64 = 2;
 
     let mut quic_settings = QuicSettings::default();
-    quic_settings.flow.initial_max_streams_bidi = MAX_STREAMS;
+    quic_settings.transport.flow.initial_max_streams_bidi = MAX_STREAMS;
 
     let hook = TestConnectionHook::new();
     let (server_stats_tx, server_stats_rx) =

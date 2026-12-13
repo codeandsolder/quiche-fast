@@ -33,84 +33,15 @@ pub use qlog::writer::QlogCompression;
 /// QUIC configuration parameters.
 #[serde_as]
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 #[expect(
     clippy::struct_excessive_bools,
     reason = "These are independent protocol and deployment options, not mutually exclusive states"
 )]
 #[non_exhaustive]
 pub struct QuicSettings {
-    /// Configures the list of supported application protocols.
-    ///
-    /// Defaults to `[b"h3"]`.
-    #[serde(skip, default = "QuicSettings::default_alpn")]
-    pub alpn: Vec<Vec<u8>>,
-
-    /// Configures whether to enable DATAGRAM frame support. H3 connections
-    /// copy this setting from the underlying QUIC connection.
-    ///
-    /// Defaults to `true`.
-    #[serde(default = "QuicSettings::default_enable_dgram")]
-    pub enable_dgram: bool,
-
-    /// Max queue length for received DATAGRAM frames.
-    ///
-    /// Defaults to `2^16`.
-    #[serde(default = "QuicSettings::default_dgram_max_queue_len")]
-    pub dgram_recv_max_queue_len: usize,
-
-    /// Max queue length for sending DATAGRAM frames.
-    ///
-    /// Defaults to `2^16`.
-    #[serde(default = "QuicSettings::default_dgram_max_queue_len")]
-    pub dgram_send_max_queue_len: usize,
-
-    /// Configures whether to enable early data (0-RTT) support. Currently only
-    /// supported for servers.
-    ///
-    /// Defaults to `false`.
-    pub enable_early_data: bool,
-
-    /// Initial flow-control credit and receive window ceilings.
-    #[serde(flatten)]
-    pub flow: quiche::FlowControlLimits,
-
-    /// Configures the max idle timeout of the connection in milliseconds. The
-    /// real idle timeout is the minimum of this and the peer's
-    /// `max_idle_timeout`.
-    ///
-    /// Defaults to 56 seconds.
-    #[serde(
-        rename = "max_idle_timeout_ms",
-        default = "QuicSettings::default_max_idle_timeout"
-    )]
-    #[serde_as(as = "Option<DurationMilliSeconds>")]
-    pub max_idle_timeout: Option<Duration>,
-
-    /// Configures whether the local endpoint supports active connection
-    /// migration.
-    ///
-    /// Defaults to `true` (meaning disabled).
-    #[serde(default = "QuicSettings::default_disable_active_migration")]
-    pub disable_active_migration: bool,
-
-    /// Sets the `active_connection_id_limit` transport parameter.
-    ///
-    /// Defaults to 2. Note that values less than 2 will be ignored.
-    #[serde(default = "QuicSettings::default_active_connection_id_limit")]
-    pub active_connection_id_limit: u64,
-
-    /// Sets the maximum incoming UDP payload size.
-    ///
-    /// Defaults to 1350 bytes.
-    #[serde(default = "QuicSettings::default_max_recv_udp_payload_size")]
-    pub max_recv_udp_payload_size: usize,
-
-    /// Sets the maximum outgoing UDP payload size.
-    ///
-    /// Defaults to 1350 bytes.
-    #[serde(default = "QuicSettings::default_max_send_udp_payload_size")]
-    pub max_send_udp_payload_size: usize,
+    /// Connection protocol policy shared with synchronous quiche users.
+    pub transport: quiche::TransportSettings,
 
     /// Whether to validate client IPs in QUIC initials.
     ///
@@ -135,56 +66,6 @@ pub struct QuicSettings {
     /// cannot reference the corresponding variant.
     #[serde(default)]
     pub qlog_compression: QlogCompression,
-
-    /// Congestion control algorithm to use.
-    ///
-    /// For available values, see
-    /// [`CongestionControlAlgorithm`](quiche::CongestionControlAlgorithm).
-    ///
-    /// Defaults to `cubic`.
-    #[serde(default = "QuicSettings::default_cc_algorithm")]
-    pub cc_algorithm: String,
-
-    /// The default initial congestion window size in terms of packet count.
-    ///
-    /// Defaults to 10.
-    #[serde(default = "QuicSettings::default_initial_congestion_window_packets")]
-    pub initial_congestion_window_packets: usize,
-
-    /// Configures whether to enable relaxed loss detection on spurious loss.
-    ///
-    /// Defaults to `false`.
-    pub enable_relaxed_loss_threshold: bool,
-
-    /// Configures whether to do path MTU discovery.
-    ///
-    /// Defaults to `false`.
-    pub discover_path_mtu: bool,
-
-    /// Configures the maximum number of PMTUD probe attempts before treating
-    /// a size as failed.
-    ///
-    /// Defaults to 3 per [RFC 8899 Section 5.1.2](https://datatracker.ietf.org/doc/html/rfc8899#section-5.1.2).
-    /// If 0 is passed, the default value is used.
-    #[serde(default = "QuicSettings::default_pmtud_max_probes")]
-    pub pmtud_max_probes: u8,
-
-    /// Whether to use `HyStart++` (only with `cubic` and `reno` CC).
-    ///
-    /// Defaults to `true`.
-    #[serde(default = "QuicSettings::default_enable_hystart")]
-    pub enable_hystart: bool,
-
-    /// Optionally enables pacing for outgoing packets.
-    ///
-    /// Note: this also requires pacing-compatible
-    /// [`SocketCapabilities`](crate::socket::SocketCapabilities).
-    pub enable_pacing: bool,
-
-    /// Sets the max value for pacing rate.
-    ///
-    /// By default, there is no limit.
-    pub max_pacing_rate: Option<u64>,
 
     /// Optionally enables expensive versions of the
     /// `accepted_initial_quic_packet_count`
@@ -225,88 +106,6 @@ pub struct QuicSettings {
     #[serde(default = "QuicSettings::default_listen_backlog")]
     pub listen_backlog: usize,
 
-    /// Whether or not to verify the peer's certificate.
-    ///
-    /// Defaults to `false`, meaning no peer verification is performed. Note
-    /// that clients should usually set this value to `true` - see
-    /// [`verify_peer()`] for more.
-    ///
-    /// [`verify_peer()`]: https://docs.rs/quiche/latest/quiche/struct.Config.html#method.verify_peer
-    pub verify_peer: bool,
-
-    /// If true, send an advisory `STREAMS_BLOCKED` frame when the
-    /// application's local stream creation attempts fail due to the
-    /// peer advertised `MAX_STREAMS` limit.
-    ///
-    /// Defaults to false.
-    pub enable_send_streams_blocked: bool,
-
-    /// Configures whether to send GREASE values.
-    ///
-    /// Defaults to true.
-    #[serde(default = "QuicSettings::default_grease")]
-    pub grease: bool,
-
-    /// Sets the anti-amplification limit factor.
-    ///
-    /// Defaults to 3.
-    #[serde(default = "QuicSettings::default_amplification_factor")]
-    pub max_amplification_factor: usize,
-
-    /// Sets the send capacity factor.
-    ///
-    /// A factor greater than 1 allows the connection to buffer more outbound
-    /// data than can be sent at this moment. This can improve throughput by
-    /// reducing time spent waiting for new data.
-    ///
-    /// Defaults to 1.
-    #[serde(default = "QuicSettings::default_send_capacity_factor")]
-    pub send_capacity_factor: f64,
-
-    /// Sets the `ack_delay_exponent` transport parameter.
-    ///
-    /// Defaults to 3.
-    #[serde(default = "QuicSettings::default_ack_delay_exponent")]
-    pub ack_delay_exponent: u64,
-
-    /// Sets the `max_ack_delay` transport parameter.
-    ///
-    /// Defaults to 25.
-    #[serde(default = "QuicSettings::default_max_ack_delay")]
-    pub max_ack_delay: u64,
-
-    /// Configures the max number of queued received `PATH_CHALLENGE` frames.
-    ///
-    /// Defaults to 3.
-    #[serde(default = "QuicSettings::default_max_path_challenge_recv_queue_len")]
-    pub max_path_challenge_recv_queue_len: usize,
-
-    /// Sets the initial stateless reset token.
-    ///
-    /// Note that this applies only to server-side connections - on client-side
-    /// connections, this is a no-op.
-    ///
-    /// Defaults to `None`.
-    pub stateless_reset_token: Option<u128>,
-
-    /// Sets whether the QUIC connection should avoid reusing `DCID`s over
-    /// different paths.
-    ///
-    /// Defaults to `false`. See [`set_disable_dcid_reuse()`] for more.
-    ///
-    /// [`set_disable_dcid_reuse()`]: https://docs.rs/quiche/latest/quiche/struct.Config.html#method.disable_dcid_reuse
-    pub disable_dcid_reuse: bool,
-
-    /// Specifies the number of bytes used to track unknown transport
-    /// parameters.
-    ///
-    /// Defaults to `None`, e.g., unknown transport parameters will not be
-    /// tracked. See [`enable_track_unknown_transport_parameters()`] for
-    /// more.
-    ///
-    /// [`enable_track_unknown_transport_parameters()`]: https://docs.rs/quiche/latest/quiche/struct.Config.html#method.enable_track_unknown_transport_parameters
-    pub track_unknown_transport_parameters: Option<usize>,
-
     /// Configures whether the IO worker borrows its egress scratch buffer from
     /// a per-worker-thread pool that is shared across connections, instead of
     /// holding a persistent buffer for each connection's entire lifetime.
@@ -324,64 +123,7 @@ pub struct QuicSettings {
 
 impl QuicSettings {
     #[inline]
-    fn default_alpn() -> Vec<Vec<u8>> {
-        quiche::h3::APPLICATION_PROTOCOL
-            .iter()
-            .map(|v| v.to_vec())
-            .collect()
-    }
-
-    #[inline]
-    const fn default_enable_dgram() -> bool {
-        true
-    }
-
-    #[inline]
     const fn default_pool_send_buffer() -> bool {
-        true
-    }
-
-    #[inline]
-    const fn default_dgram_max_queue_len() -> usize {
-        65536
-    }
-
-    #[inline]
-    #[expect(
-        clippy::unnecessary_wraps,
-        reason = "Serde's default function must return the field's optional type; explicit null disables the timeout"
-    )]
-    const fn default_max_idle_timeout() -> Option<Duration> {
-        Some(Duration::from_secs(56))
-    }
-
-    #[inline]
-    const fn default_max_recv_udp_payload_size() -> usize {
-        1350
-    }
-
-    #[inline]
-    const fn default_max_send_udp_payload_size() -> usize {
-        1350
-    }
-
-    #[inline]
-    const fn default_disable_active_migration() -> bool {
-        true
-    }
-
-    #[inline]
-    fn default_cc_algorithm() -> String {
-        "cubic".to_string()
-    }
-
-    #[inline]
-    const fn default_initial_congestion_window_packets() -> usize {
-        10
-    }
-
-    #[inline]
-    const fn default_enable_hystart() -> bool {
         true
     }
 
@@ -392,92 +134,20 @@ impl QuicSettings {
         // therefore limits queueing latency to about 15 seconds.
         1024
     }
-
-    #[inline]
-    const fn default_grease() -> bool {
-        true
-    }
-
-    #[inline]
-    const fn default_amplification_factor() -> usize {
-        3
-    }
-
-    #[inline]
-    const fn default_send_capacity_factor() -> f64 {
-        1.0
-    }
-
-    #[inline]
-    const fn default_ack_delay_exponent() -> u64 {
-        3
-    }
-
-    #[inline]
-    const fn default_max_ack_delay() -> u64 {
-        25
-    }
-
-    #[inline]
-    const fn default_active_connection_id_limit() -> u64 {
-        2
-    }
-
-    #[inline]
-    const fn default_max_path_challenge_recv_queue_len() -> usize {
-        3
-    }
-
-    #[inline]
-    const fn default_pmtud_max_probes() -> u8 {
-        3
-    }
 }
 
 impl Default for QuicSettings {
     fn default() -> Self {
         Self {
-            alpn: Self::default_alpn(),
-            enable_dgram: Self::default_enable_dgram(),
-            dgram_recv_max_queue_len: Self::default_dgram_max_queue_len(),
-            dgram_send_max_queue_len: Self::default_dgram_max_queue_len(),
-            enable_early_data: false,
-            flow: quiche::FlowControlLimits::default(),
-            max_idle_timeout: Self::default_max_idle_timeout(),
-            disable_active_migration: Self::default_disable_active_migration(),
-            active_connection_id_limit: Self::default_active_connection_id_limit(
-            ),
-            max_recv_udp_payload_size: Self::default_max_recv_udp_payload_size(),
-            max_send_udp_payload_size: Self::default_max_send_udp_payload_size(),
+            transport: quiche::TransportSettings::default(),
             disable_client_ip_validation: false,
             keylog_file: None,
             qlog_dir: None,
             qlog_compression: QlogCompression::None,
-            cc_algorithm: Self::default_cc_algorithm(),
-            initial_congestion_window_packets:
-                Self::default_initial_congestion_window_packets(),
-            enable_relaxed_loss_threshold: false,
-            discover_path_mtu: false,
-            pmtud_max_probes: Self::default_pmtud_max_probes(),
-            enable_hystart: Self::default_enable_hystart(),
-            enable_pacing: false,
-            max_pacing_rate: None,
             enable_expensive_packet_count_metrics: false,
             capture_quiche_logs: false,
             handshake_timeout: None,
             listen_backlog: Self::default_listen_backlog(),
-            verify_peer: false,
-            enable_send_streams_blocked: false,
-            grease: Self::default_grease(),
-            max_amplification_factor: Self::default_amplification_factor(),
-            send_capacity_factor: Self::default_send_capacity_factor(),
-            ack_delay_exponent: Self::default_ack_delay_exponent(),
-            max_ack_delay: Self::default_max_ack_delay(),
-            max_path_challenge_recv_queue_len:
-                Self::default_max_path_challenge_recv_queue_len(),
-            stateless_reset_token: None,
-            disable_dcid_reuse: false,
-            track_unknown_transport_parameters: None,
             pool_send_buffer: Self::default_pool_send_buffer(),
         }
     }
@@ -497,7 +167,7 @@ mod test {
             serde_json::to_value(&decoded)?,
             serde_json::to_value(&defaults)?
         );
-        assert_eq!(decoded.alpn, defaults.alpn);
+        assert_eq!(decoded.transport.alpn, defaults.transport.alpn);
         Ok(())
     }
 
@@ -505,30 +175,71 @@ mod test {
     fn flow_control_fields_share_defaults_and_preserve_explicit_zero()
     -> Result<(), serde_json::Error> {
         let settings: QuicSettings = serde_json::from_str(
-            r#"{"initial_max_data":0,"initial_max_streams_bidi":42,"max_stream_window":9000}"#,
+            r#"{"transport":{"flow":{"initial_max_data":0,"initial_max_streams_bidi":42,"max_stream_window":9000}}}"#,
         )?;
         let defaults = quiche::FlowControlLimits::default();
-        assert_eq!(settings.flow, quiche::FlowControlLimits {
+        assert_eq!(settings.transport.flow, quiche::FlowControlLimits {
             initial_max_data: 0,
             initial_max_streams_bidi: 42,
             max_stream_window: 9000,
             ..defaults
         });
         let encoded = serde_json::to_value(&settings)?;
-        assert_eq!(encoded["initial_max_data"], 0);
-        assert_eq!(encoded["initial_max_streams_bidi"], 42);
-        assert_eq!(encoded["max_stream_window"], 9000);
+        assert_eq!(encoded["transport"]["flow"]["initial_max_data"], 0);
+        assert_eq!(encoded["transport"]["flow"]["initial_max_streams_bidi"], 42);
+        assert_eq!(encoded["transport"]["flow"]["max_stream_window"], 9000);
         Ok(())
+    }
+
+    #[test]
+    fn transport_policy_serializes_canonical_values()
+    -> Result<(), serde_json::Error> {
+        let settings: QuicSettings = serde_json::from_str(
+            r#"{"transport":{
+            "cc_algorithm":"bbr2", "datagrams":null, "verify_peer":false,
+            "enable_early_data":true, "enable_pacing":true,
+            "initial_rtt_ms":123, "alpn":[[104,51],[104,113]]
+        }}"#,
+        )?;
+        assert_eq!(
+            settings.transport.cc_algorithm,
+            quiche::CongestionControlAlgorithm::Bbr2Gcongestion
+        );
+        assert!(settings.transport.datagrams.is_none());
+        assert_eq!(settings.transport.verify_peer, Some(false));
+        assert_eq!(settings.transport.enable_early_data, Some(true));
+        assert!(settings.transport.enable_pacing);
+        assert_eq!(settings.transport.initial_rtt_ms, 123);
+        assert_eq!(settings.transport.alpn, [b"h3".to_vec(), b"hq".to_vec()]);
+        let encoded = serde_json::to_value(&settings)?;
+        assert_eq!(encoded["transport"]["cc_algorithm"], "bbr2_gcongestion");
+        assert!(encoded["transport"]["datagrams"].is_null());
+        assert_eq!(encoded["transport"]["verify_peer"], false);
+        assert_eq!(encoded["transport"]["enable_early_data"], true);
+        let roundtrip: QuicSettings = serde_json::from_value(encoded.clone())?;
+        assert_eq!(serde_json::to_value(roundtrip)?, encoded);
+        Ok(())
+    }
+
+    #[test]
+    fn obsolete_and_misspelled_settings_are_rejected() {
+        for input in [
+            r#"{"max_idle_timeout_ms":7000}"#,
+            r#"{"transport":{"enable_dgram":true}}"#,
+            r#"{"transport":{"flow":{"initial_max_dat":0}}}"#,
+        ] {
+            assert!(serde_json::from_str::<QuicSettings>(input).is_err());
+        }
     }
 
     #[test]
     fn timeouts_parse_as_milliseconds() -> Result<(), serde_json::Error> {
         let quic = serde_json::from_str::<QuicSettings>(
-            r#"{ "handshake_timeout_ms": 5000, "max_idle_timeout_ms": 7000 }"#,
+            r#"{ "handshake_timeout_ms": 5000, "transport": {"max_idle_timeout_ms": 7000} }"#,
         )?;
 
         assert_eq!(quic.handshake_timeout, Some(Duration::from_secs(5)));
-        assert_eq!(quic.max_idle_timeout, Some(Duration::from_secs(7)));
+        assert_eq!(quic.transport.max_idle_timeout_ms, Some(7_000));
         Ok(())
     }
 
@@ -536,10 +247,11 @@ mod test {
     fn idle_timeout_default_and_explicit_null_are_distinct()
     -> Result<(), serde_json::Error> {
         let defaults: QuicSettings = serde_json::from_str("{}")?;
-        let disabled: QuicSettings =
-            serde_json::from_str(r#"{"max_idle_timeout_ms": null}"#)?;
-        assert_eq!(defaults.max_idle_timeout, Some(Duration::from_secs(56)));
-        assert_eq!(disabled.max_idle_timeout, None);
+        let disabled: QuicSettings = serde_json::from_str(
+            r#"{"transport":{"max_idle_timeout_ms": null}}"#,
+        )?;
+        assert_eq!(defaults.transport.max_idle_timeout_ms, Some(56_000));
+        assert_eq!(disabled.transport.max_idle_timeout_ms, None);
         Ok(())
     }
 }

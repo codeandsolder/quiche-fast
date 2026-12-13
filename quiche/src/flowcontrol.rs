@@ -47,7 +47,7 @@ const WINDOW_TRIGGER_FACTOR: u32 = 2;
 #[cfg_attr(
     feature = "serde",
     derive(serde::Serialize, serde::Deserialize),
-    serde(default)
+    serde(default, deny_unknown_fields)
 )]
 pub struct FlowControlLimits {
     /// Initial connection-wide receive credit, in bytes.

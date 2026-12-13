@@ -25,7 +25,6 @@
 // SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 use super::common::alpns;
-use std::time::Duration;
 
 use clap::Arg;
 use clap::ArgAction;
@@ -83,21 +82,6 @@ where
     }
 }
 
-/// Connection behavior independent of the selected congestion algorithm.
-pub struct ConnectionBehavior {
-    pub early_data: bool,
-    pub grease: bool,
-    pub active_migration: bool,
-}
-
-/// Congestion-control configuration.
-pub struct CongestionSettings {
-    pub algorithm: quiche::CongestionControlAlgorithm,
-    pub hystart: bool,
-    pub initial_rtt: Duration,
-    pub initial_cwnd_packets: usize,
-}
-
 /// Enabled one-way DATAGRAM workload.
 pub struct DatagramSettings {
     pub count: u64,
@@ -106,14 +90,9 @@ pub struct DatagramSettings {
 
 /// Shared arguments for creating a QUIC connection.
 pub struct CommonArgs {
-    pub alpns: Vec<&'static [u8]>,
-    pub flow: quiche::FlowControlLimits,
-    pub idle_timeout: u64,
-    pub behavior: ConnectionBehavior,
-    pub congestion: CongestionSettings,
+    pub transport: quiche::TransportSettings,
     pub datagrams: Option<DatagramSettings>,
     pub dump_packet_path: Option<String>,
-    pub max_active_cids: u64,
     pub max_field_section_size: Option<u64>,
     pub qpack_max_table_capacity: Option<u64>,
     pub qpack_blocked_streams: Option<u64>,
@@ -144,35 +123,42 @@ impl Args for CommonArgs {
             .map_err(|error| invalid("--cc-algorithm", error))?;
         let max_stream_data = number(args, "--max-stream-data")?;
         Ok(Self {
-            alpns,
-            flow: quiche::FlowControlLimits {
-                initial_max_data: number(args, "--max-data")?,
-                max_connection_window: number(args, "--max-window")?,
-                initial_max_stream_data_bidi_local: max_stream_data,
-                initial_max_stream_data_bidi_remote: max_stream_data,
-                initial_max_stream_data_uni: max_stream_data,
-                max_stream_window: number(args, "--max-stream-window")?,
-                initial_max_streams_bidi: number(args, "--max-streams-bidi")?,
-                initial_max_streams_uni: number(args, "--max-streams-uni")?,
-            },
-            idle_timeout: number(args, "--idle-timeout")?,
-            behavior: ConnectionBehavior {
-                early_data: args.get_flag("early-data"),
+            transport: quiche::TransportSettings {
+                alpn: alpns.into_iter().map(<[u8]>::to_vec).collect(),
+                flow: quiche::FlowControlLimits {
+                    initial_max_data: number(args, "--max-data")?,
+                    max_connection_window: number(args, "--max-window")?,
+                    initial_max_stream_data_bidi_local: max_stream_data,
+                    initial_max_stream_data_bidi_remote: max_stream_data,
+                    initial_max_stream_data_uni: max_stream_data,
+                    max_stream_window: number(args, "--max-stream-window")?,
+                    initial_max_streams_bidi: number(args, "--max-streams-bidi")?,
+                    initial_max_streams_uni: number(args, "--max-streams-uni")?,
+                },
+                max_idle_timeout_ms: Some(number(args, "--idle-timeout")?),
+                enable_early_data: Some(args.get_flag("early-data")),
                 grease: !args.get_flag("no-grease"),
-                active_migration: args.get_flag("enable-active-migration"),
-            },
-            congestion: CongestionSettings {
-                algorithm,
-                hystart: !args.get_flag("disable-hystart"),
-                initial_rtt: Duration::from_millis(number(
+                disable_active_migration: !args
+                    .get_flag("enable-active-migration"),
+                cc_algorithm: algorithm,
+                enable_hystart: !args.get_flag("disable-hystart"),
+                initial_rtt_ms: number(args, "--initial-rtt")?,
+                initial_congestion_window_packets: number(
                     args,
-                    "--initial-rtt",
-                )?),
-                initial_cwnd_packets: number(args, "--initial-cwnd-packets")?,
+                    "--initial-cwnd-packets",
+                )?,
+                active_connection_id_limit: number(args, "--max-active-cids")?,
+                datagrams: datagrams.as_ref().map(|_| {
+                    quiche::DatagramQueueLimits {
+                        receive: 1000,
+                        send: 1000,
+                    }
+                }),
+                enable_pacing: true,
+                ..Default::default()
             },
             datagrams,
             dump_packet_path: optional(args, "--dump-packets"),
-            max_active_cids: number(args, "--max-active-cids")?,
             max_field_section_size: optional_number(
                 args,
                 "--max-field-section-size",
@@ -192,23 +178,15 @@ impl Args for CommonArgs {
 impl Default for CommonArgs {
     fn default() -> Self {
         Self {
-            alpns: alpns::HTTP_3.to_vec(),
-            flow: quiche::FlowControlLimits::default(),
-            idle_timeout: 30_000,
-            behavior: ConnectionBehavior {
-                early_data: false,
-                grease: true,
-                active_migration: false,
-            },
-            congestion: CongestionSettings {
-                algorithm: quiche::CongestionControlAlgorithm::Cubic,
-                hystart: true,
-                initial_rtt: Duration::from_millis(333),
-                initial_cwnd_packets: 10,
+            transport: quiche::TransportSettings {
+                max_idle_timeout_ms: Some(30_000),
+                datagrams: None,
+                enable_early_data: Some(false),
+                enable_pacing: true,
+                ..Default::default()
             },
             datagrams: None,
             dump_packet_path: None,
-            max_active_cids: 2,
             max_field_section_size: None,
             qpack_max_table_capacity: None,
             qpack_blocked_streams: None,
@@ -224,32 +202,16 @@ impl CommonArgs {
     pub fn configure(
         &self, config: &mut quiche::Config, datagram_size: usize,
     ) -> quiche::Result<()> {
-        config.set_application_protos(&self.alpns)?;
-        config.set_initial_rtt(self.congestion.initial_rtt);
-        config.set_max_idle_timeout(self.idle_timeout);
+        self.transport.apply(config)?;
         config.set_max_recv_udp_payload_size(datagram_size);
         config.set_max_send_udp_payload_size(datagram_size);
-        config.set_flow_control_limits(self.flow);
-        config.set_disable_active_migration(!self.behavior.active_migration);
-        config.set_active_connection_id_limit(self.max_active_cids);
-        config.set_initial_congestion_window_packets(
-            self.congestion.initial_cwnd_packets,
-        );
-        config.grease(self.behavior.grease);
-        if self.behavior.early_data {
-            config.enable_early_data();
-        }
-        config.set_cc_algorithm(self.congestion.algorithm);
-        config.enable_hystart(self.congestion.hystart);
-        if self.datagrams.is_some() {
-            config.enable_dgram(true, 1000, 1000);
-        }
         Ok(())
     }
 }
 
 fn common_command(name: &'static str, datagram_default: &'static str) -> Command {
-    let flow = quiche::FlowControlLimits::default();
+    let transport = CommonArgs::default().transport;
+    let flow = transport.flow;
     Command::new(name)
         .arg(Arg::new("max-data").long("max-data").help("Connection-wide flow control limit").value_name("BYTES").default_value(flow.initial_max_data.to_string()))
         .arg(Arg::new("max-window").long("max-window").help("Connection-wide max receiver window").value_name("BYTES").default_value(flow.max_connection_window.to_string()))
@@ -257,22 +219,22 @@ fn common_command(name: &'static str, datagram_default: &'static str) -> Command
         .arg(Arg::new("max-stream-window").long("max-stream-window").help("Per-stream max receiver window").value_name("BYTES").default_value(flow.max_stream_window.to_string()))
         .arg(Arg::new("max-streams-bidi").long("max-streams-bidi").help("Number of allowed concurrent streams").value_name("STREAMS").default_value(flow.initial_max_streams_bidi.to_string()))
         .arg(Arg::new("max-streams-uni").long("max-streams-uni").help("Number of allowed concurrent streams").value_name("STREAMS").default_value(flow.initial_max_streams_uni.to_string()))
-        .arg(Arg::new("idle-timeout").long("idle-timeout").help("Idle timeout in milliseconds").value_name("TIMEOUT").default_value("30000"))
+        .arg(Arg::new("idle-timeout").long("idle-timeout").help("Idle timeout in milliseconds").value_name("TIMEOUT").default_value(transport.max_idle_timeout_ms.unwrap_or_default().to_string()))
         .arg(Arg::new("http-version").long("http-version").help("HTTP version to use").value_name("VERSION").default_value("all"))
         .arg(Arg::new("early-data").long("early-data").help("Enable sending early data.").action(ArgAction::SetTrue))
         .arg(Arg::new("dgram-proto").long("dgram-proto").help("DATAGRAM application protocol to use").value_name("PROTO").default_value("none"))
         .arg(Arg::new("dgram-count").long("dgram-count").help("Number of DATAGRAMs to send").value_name("COUNT").default_value("0"))
         .arg(Arg::new("dump-packets").long("dump-packets").help("Dump the incoming packets as files in the given directory.").value_name("PATH").allow_hyphen_values(true))
         .arg(Arg::new("no-grease").long("no-grease").help("Don't send GREASE.").action(ArgAction::SetTrue))
-        .arg(Arg::new("cc-algorithm").long("cc-algorithm").help("Specify which congestion control algorithm to use").value_name("NAME").default_value("cubic"))
+        .arg(Arg::new("cc-algorithm").long("cc-algorithm").help("Specify which congestion control algorithm to use").value_name("NAME").default_value(transport.cc_algorithm.name()))
         .arg(Arg::new("disable-hystart").long("disable-hystart").help("Disable HyStart++.").action(ArgAction::SetTrue))
-        .arg(Arg::new("max-active-cids").long("max-active-cids").help("The maximum number of active Connection IDs we can support").value_name("NUM").default_value("2"))
+        .arg(Arg::new("max-active-cids").long("max-active-cids").help("The maximum number of active Connection IDs we can support").value_name("NUM").default_value(transport.active_connection_id_limit.to_string()))
         .arg(Arg::new("enable-active-migration").long("enable-active-migration").help("Enable active connection migration.").action(ArgAction::SetTrue))
         .arg(Arg::new("max-field-section-size").long("max-field-section-size").help("Max size of uncompressed field section. Default is unlimited.").value_name("BYTES").allow_hyphen_values(true))
         .arg(Arg::new("qpack-max-table-capacity").long("qpack-max-table-capacity").help("Max capacity of dynamic QPACK decoding.. Any value other that 0 is currently unsupported.").value_name("BYTES").allow_hyphen_values(true))
         .arg(Arg::new("qpack-blocked-streams").long("qpack-blocked-streams").help("Limit of blocked streams while decoding. Any value other that 0 is currently unsupported.").value_name("STREAMS").allow_hyphen_values(true))
-        .arg(Arg::new("initial-rtt").long("initial-rtt").help("The initial RTT in milliseconds").value_name("MILLIS").default_value("333"))
-        .arg(Arg::new("initial-cwnd-packets").long("initial-cwnd-packets").help("The initial congestion window size in terms of packet count").value_name("PACKETS").default_value("10"))
+        .arg(Arg::new("initial-rtt").long("initial-rtt").help("The initial RTT in milliseconds").value_name("MILLIS").default_value(transport.initial_rtt_ms.to_string()))
+        .arg(Arg::new("initial-cwnd-packets").long("initial-cwnd-packets").help("The initial congestion window size in terms of packet count").value_name("PACKETS").default_value(transport.initial_congestion_window_packets.to_string()))
         .arg(Arg::new("dgram-data").long("dgram-data").value_name("DATA").default_value(datagram_default).help("DATAGRAM payload"))
 }
 
@@ -534,16 +496,16 @@ mod tests {
             "https://example.org/",
         ])?;
         let common = CommonArgs::from_args(&parsed)?;
-        assert_eq!(common.alpns, [b"h3".as_slice()]);
-        assert!(common.behavior.early_data);
-        assert!(!common.behavior.grease);
-        assert!(common.behavior.active_migration);
-        assert!(!common.congestion.hystart);
+        assert_eq!(common.transport.alpn, [b"h3".to_vec()]);
+        assert_eq!(common.transport.enable_early_data, Some(true));
+        assert!(!common.transport.grease);
+        assert!(!common.transport.disable_active_migration);
+        assert!(!common.transport.enable_hystart);
         assert_eq!(
-            common.congestion.algorithm,
+            common.transport.cc_algorithm,
             quiche::CongestionControlAlgorithm::Bbr2Gcongestion
         );
-        assert_eq!(common.congestion.initial_cwnd_packets, 32);
+        assert_eq!(common.transport.initial_congestion_window_packets, 32);
         assert_eq!(common.max_field_section_size, Some(0));
         let datagrams = common.datagrams.as_ref().ok_or("missing workload")?;
         assert_eq!(datagrams.count, 12);
@@ -558,7 +520,7 @@ mod tests {
         let defaults =
             parse(client_command(), &["quiche-client", "https://example.org/"])?;
         assert_eq!(
-            CommonArgs::from_args(&defaults)?.flow,
+            CommonArgs::from_args(&defaults)?.transport.flow,
             quiche::FlowControlLimits::default()
         );
         let parsed = parse(client_command(), &[
@@ -569,7 +531,7 @@ mod tests {
             "https://example.org/",
         ])?;
         assert_eq!(
-            CommonArgs::from_args(&parsed)?.flow,
+            CommonArgs::from_args(&parsed)?.transport.flow,
             quiche::FlowControlLimits {
                 initial_max_data: 0,
                 initial_max_stream_data_bidi_local: 123,
@@ -653,7 +615,11 @@ mod tests {
         assert!(!args.socket.gso);
         assert!(!args.socket.pacing);
         let common = CommonArgs::from_args(&parsed)?;
-        assert_eq!(common.alpns, [b"h3".as_slice(), b"hq-interop", b"http/0.9"]);
+        assert_eq!(common.transport.alpn, [
+            b"h3".to_vec(),
+            b"hq-interop".to_vec(),
+            b"http/0.9".to_vec()
+        ]);
         assert!(common.datagrams.is_none());
         let parsed = parse(client_command(), &[
             "quiche-client",

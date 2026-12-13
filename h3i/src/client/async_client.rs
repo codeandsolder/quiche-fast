@@ -29,7 +29,6 @@
 
 use std::future::Future;
 use std::future::pending;
-use std::time::Duration;
 use tokio::sync::oneshot;
 use tokio::time::Instant;
 use tokio::time::sleep_until;
@@ -47,7 +46,6 @@ use crate::actions::h3::Action;
 use crate::client::ClientError;
 use crate::client::CloseTriggerFrames;
 use crate::client::ConnectionSummary;
-use crate::client::MAX_DATAGRAM_SIZE;
 use crate::client::ParsedArgs;
 use crate::client::parse_args;
 use crate::client::parse_streams;
@@ -116,30 +114,10 @@ pub async fn connect(
 
 fn create_config(args: &H3iConfig) -> QuicSettings {
     let mut quic_settings = QuicSettings::default();
-
-    quic_settings.verify_peer = args.tls.verify_peer;
-    quic_settings.max_idle_timeout =
-        Some(Duration::from_millis(args.idle_timeout));
-    quic_settings.send_capacity_factor = args.send_capacity_factor;
-    quic_settings.max_recv_udp_payload_size = MAX_DATAGRAM_SIZE;
-    quic_settings.max_send_udp_payload_size = MAX_DATAGRAM_SIZE;
-    quic_settings.flow = args.flow;
-    quic_settings.disable_active_migration = true;
-    quic_settings.active_connection_id_limit = 0;
-    quic_settings.enable_send_streams_blocked = true;
-    quic_settings.grease = false;
-
+    quic_settings.transport = super::transport_settings(args, false);
     quic_settings.capture_quiche_logs = true;
     quic_settings.keylog_file = std::env::var_os("SSLKEYLOGFILE")
         .and_then(|os_str| os_str.into_string().ok());
-
-    quic_settings.enable_early_data = args.tls.early_data;
-    quic_settings.enable_dgram = args.datagrams.is_some();
-    if let Some(queues) = &args.datagrams {
-        quic_settings.dgram_recv_max_queue_len = queues.receive;
-        quic_settings.dgram_send_max_queue_len = queues.send;
-    }
-
     quic_settings
 }
 

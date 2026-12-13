@@ -281,8 +281,8 @@ pub fn start_server() -> QuicResult<(
     mpsc::UnboundedReceiver<Arc<QuicAuditStats>>,
 )> {
     let mut quic_settings = QuicSettings::default();
-    quic_settings.max_send_udp_payload_size = 1400;
-    quic_settings.max_recv_udp_payload_size = 1400;
+    quic_settings.transport.max_send_udp_payload_size = 1400;
+    quic_settings.transport.max_recv_udp_payload_size = 1400;
 
     let hook = TestConnectionHook::new();
 
