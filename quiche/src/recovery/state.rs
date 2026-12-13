@@ -291,7 +291,7 @@ impl<P, Q: LostFrameQueue> RecoveryState<P, Q> {
         QlogMetrics {
             min_rtt: *self.rtt_stats.min_rtt,
             smoothed_rtt: self.rtt_stats.rtt(),
-            latest_rtt: self.rtt_stats.latest_rtt,
+            latest_rtt: self.rtt_stats.latest_rtt(),
             rttvar: self.rtt_stats.rttvar,
             cwnd: cwnd as u64,
             bytes_in_flight: self.bytes_in_flight.get() as u64,
