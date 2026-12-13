@@ -3064,10 +3064,26 @@ mod tests {
 
         // A later peer ACK establishing actual packet loss still exposes
         // the unreliable frame to the connection's lost-datagram counter.
+        for packet_number in 1..=3 {
+            r.on_packet_sent(
+                test_utils::helper_packet_sent(packet_number, timeout, 1000),
+                epoch,
+                hs,
+                timeout,
+                "",
+            );
+        }
         let mut acked = RangeSet::default();
         acked.insert(3..4);
-        let outcome =
-            r.on_ack_received(&acked, 0, epoch, hs, timeout, None, "")?;
+        let outcome = r.on_ack_received(
+            &acked,
+            0,
+            epoch,
+            hs,
+            timeout + Duration::from_millis(10),
+            None,
+            "",
+        )?;
         assert_eq!(outcome.lost_packets, 1);
         let mut lost = Vec::new();
         while let Some(frame) = r.next_lost_frame(epoch) {
