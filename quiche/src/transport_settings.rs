@@ -36,7 +36,7 @@ use crate::Result;
 #[cfg_attr(
     feature = "serde",
     derive(serde::Serialize, serde::Deserialize),
-    serde(default)
+    serde(default, deny_unknown_fields)
 )]
 pub struct DatagramQueueLimits {
     /// Maximum queued incoming datagrams.
@@ -65,7 +65,7 @@ impl Default for DatagramQueueLimits {
 #[cfg_attr(
     feature = "serde",
     derive(serde::Serialize, serde::Deserialize),
-    serde(default)
+    serde(default, deny_unknown_fields)
 )]
 #[expect(
     clippy::struct_excessive_bools,
@@ -73,7 +73,6 @@ impl Default for DatagramQueueLimits {
 )]
 pub struct TransportSettings {
     /// Application protocol identifiers (ALPN), in preference order.
-    #[cfg_attr(feature = "serde", serde(skip))]
     pub alpn: Vec<Vec<u8>>,
     /// Initial flow-control credit and receive window ceilings.
     pub flow: FlowControlLimits,

@@ -33,7 +33,7 @@ pub use qlog::writer::QlogCompression;
 /// QUIC configuration parameters.
 #[serde_as]
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 #[expect(
     clippy::struct_excessive_bools,
     reason = "These are independent protocol and deployment options, not mutually exclusive states"
@@ -64,7 +64,7 @@ pub struct QuicSettings {
     /// variants require the `qlog-gzip` and `qlog-zstd` Cargo features
     /// (both enabled by default); builds that disable those features
     /// cannot reference the corresponding variant.
-    #[serde(default)]
+    #[serde(default, deny_unknown_fields)]
     pub qlog_compression: QlogCompression,
 
     /// Optionally enables expensive versions of the
@@ -198,7 +198,7 @@ mod test {
             r#"{"transport":{
             "cc_algorithm":"bbr2", "datagrams":null, "verify_peer":false,
             "enable_early_data":true, "enable_pacing":true,
-            "initial_rtt_ms":123
+            "initial_rtt_ms":123, "alpn":[[104,51],[104,113]]
         }}"#,
         )?;
         assert_eq!(
@@ -210,6 +210,7 @@ mod test {
         assert_eq!(settings.transport.enable_early_data, Some(true));
         assert!(settings.transport.enable_pacing);
         assert_eq!(settings.transport.initial_rtt_ms, 123);
+        assert_eq!(settings.transport.alpn, [b"h3".to_vec(), b"hq".to_vec()]);
         let encoded = serde_json::to_value(&settings)?;
         assert_eq!(encoded["transport"]["cc_algorithm"], "bbr2_gcongestion");
         assert!(encoded["transport"]["datagrams"].is_null());
@@ -218,6 +219,17 @@ mod test {
         let roundtrip: QuicSettings = serde_json::from_value(encoded.clone())?;
         assert_eq!(serde_json::to_value(roundtrip)?, encoded);
         Ok(())
+    }
+
+    #[test]
+    fn obsolete_and_misspelled_settings_are_rejected() {
+        for input in [
+            r#"{"max_idle_timeout_ms":7000}"#,
+            r#"{"transport":{"enable_dgram":true}}"#,
+            r#"{"transport":{"flow":{"initial_max_dat":0}}}"#,
+        ] {
+            assert!(serde_json::from_str::<QuicSettings>(input).is_err());
+        }
     }
 
     #[test]
