@@ -55,10 +55,9 @@ const INITIAL_PACKET_THRESHOLD: u64 = 3;
 
 const MAX_PACKET_THRESHOLD: u64 = 20;
 
-/// The packet reordering distance of the first newly acknowledged packet
-/// that recovery previously declared lost. Locally skipped packet numbers
-/// cannot contribute to the peer's observed reordering distance.
-fn spurious_packet_threshold(
+/// Packet-number distance as observed by the peer. Locally skipped packet
+/// numbers cannot contribute to loss or reordering thresholds.
+fn packet_distance(
     largest_acked: u64, packet_num: u64, skipped_packet_numbers: &[u64],
 ) -> u64 {
     let skipped_between = skipped_packet_numbers
@@ -69,6 +68,14 @@ fn spurious_packet_threshold(
     largest_acked
         .saturating_sub(packet_num)
         .saturating_sub(skipped_between)
+}
+
+/// The reordering distance of the first newly acknowledged packet that
+/// recovery previously declared lost, plus one to avoid declaring it lost.
+fn spurious_packet_threshold(
+    largest_acked: u64, packet_num: u64, skipped_packet_numbers: &[u64],
+) -> u64 {
+    packet_distance(largest_acked, packet_num, skipped_packet_numbers)
         .saturating_add(1)
 }
 
@@ -3024,6 +3031,54 @@ mod tests {
         Ok(())
     }
 
+    #[rstest]
+    fn pto_does_not_declare_datagrams_lost(
+        #[values("reno", "cubic", "bbr2_gcongestion")] cc_algorithm_name: &str,
+    ) -> TestResult {
+        let cfg = recovery_config(cc_algorithm_name)?;
+        let mut r = Recovery::new(&cfg);
+        let epoch = packet::Epoch::Application;
+        let hs = HandshakeStatus::default();
+        let now = Instant::now();
+        let stream = frame::Frame::StreamHeader {
+            stream_id: 4,
+            offset: 0,
+            length: 10,
+            fin: false,
+        };
+        let datagram = frame::Frame::DatagramHeader { length: 8 };
+
+        let mut sent = test_utils::helper_packet_sent(0, now, 1000);
+        sent.flight = PacketFlight::Data;
+        sent.frames = smallvec![stream.clone(), datagram.clone()];
+        r.on_packet_sent(sent, epoch, hs, now, "");
+        let timeout = r.loss_detection_timer().ok_or("expected armed PTO")?;
+        r.on_loss_detection_timeout(hs, timeout, "");
+
+        // A probe can retransmit the stream, but the original packet has not
+        // been declared lost. In particular no datagram loss may be reported.
+        assert_eq!(r.next_lost_frame(epoch), Some(stream.clone()));
+        assert_eq!(r.next_lost_frame(epoch), None);
+        assert_eq!(r.lost_count(), 0);
+        assert_eq!(r.bytes_in_flight(), 1000);
+
+        // A later peer ACK establishing actual packet loss still exposes
+        // the unreliable frame to the connection's lost-datagram counter.
+        let mut acked = RangeSet::default();
+        acked.insert(3..4);
+        let outcome =
+            r.on_ack_received(&acked, 0, epoch, hs, timeout, None, "")?;
+        assert_eq!(outcome.lost_packets, 1);
+        let mut lost = Vec::new();
+        while let Some(frame) = r.next_lost_frame(epoch) {
+            lost.push(frame);
+        }
+        assert_eq!(lost.len(), 2);
+        assert!(lost.contains(&stream));
+        assert!(lost.contains(&datagram));
+        Ok(())
+    }
+
     /// RFC 9002, Section 6.2.1: Initial ACKs do not reset a client's
     /// PTO backoff until the peer has validated the client's address.
     #[rstest]
@@ -3199,3 +3254,4 @@ mod congestion;
 mod gcongestion;
 mod pending_lost_frames;
 mod rtt;
+mod state;
