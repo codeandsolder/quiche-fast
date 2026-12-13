@@ -731,7 +731,7 @@ mod tests {
         h3i_config.idle_timeout = 2000;
         h3i_config.endpoint.connect_to = Some(host_port.parse()?);
         h3i_config.tls.verify_peer = false;
-        h3i_config.datagrams = Some(h3i::config::DatagramQueues::default());
+        h3i_config.datagrams = Some(quiche::DatagramQueueLimits::default());
 
         let conn_close = h3i::quiche::ConnectionError {
             is_app: true,
@@ -755,10 +755,13 @@ mod tests {
         // Configure a short idle timeout to speed up connection reclamation as
         // quiche doesn't support time mocking
         let quic_settings = QuicSettings {
-            max_idle_timeout: Some(Duration::from_millis(100)),
+            transport: quiche::TransportSettings {
+                max_idle_timeout_ms: Some(100),
+                max_recv_udp_payload_size: MAX_DATAGRAM_SIZE,
+                max_send_udp_payload_size: MAX_DATAGRAM_SIZE,
+                ..Default::default()
+            },
             handshake_timeout: Some(Duration::from_secs(2)),
-            max_recv_udp_payload_size: MAX_DATAGRAM_SIZE,
-            max_send_udp_payload_size: MAX_DATAGRAM_SIZE,
             ..Default::default()
         };
 

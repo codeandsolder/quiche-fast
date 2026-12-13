@@ -108,9 +108,9 @@ pub(super) async fn run_migration_test(
     active: bool,
 ) -> tokio_quiche::QuicResult<(Vec<quiche::PathEvent>, SocketAddr, SocketAddr)> {
     let mut quic_settings = QuicSettings::default();
-    quic_settings.active_connection_id_limit = 2;
-    quic_settings.disable_active_migration = !active;
-    quic_settings.disable_dcid_reuse = false;
+    quic_settings.transport.active_connection_id_limit = 2;
+    quic_settings.transport.disable_active_migration = !active;
+    quic_settings.transport.disable_dcid_reuse = false;
 
     let hook = TestConnectionHook::new();
     let (url, _) = start_server_with_settings(

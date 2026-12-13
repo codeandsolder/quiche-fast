@@ -53,7 +53,7 @@ pub fn h3i_config(url: &str) -> Result<h3i::config::Config, ClientError> {
         ClientError::Other(format!("invalid fixture address: {error}"))
     })?);
     config.tls.verify_peer = false;
-    config.datagrams = Some(h3i::config::DatagramQueues::default());
+    config.datagrams = Some(quiche::DatagramQueueLimits::default());
     Ok(config)
 }
 

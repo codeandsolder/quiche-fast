@@ -166,7 +166,8 @@ async fn test_no_connection_close_frame_on_idle_timeout() -> QuicResult<()> {
     let hook = TestConnectionHook::new();
 
     let mut quic_settings = QuicSettings::default();
-    quic_settings.max_idle_timeout = Some(IDLE_TIMEOUT);
+    quic_settings.transport.max_idle_timeout_ms =
+        Some(u64::try_from(IDLE_TIMEOUT.as_millis())?);
 
     let (url, _) = start_server_with_settings(
         quic_settings,

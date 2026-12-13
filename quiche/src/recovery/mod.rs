@@ -507,6 +507,37 @@ pub enum CongestionControlAlgorithm {
     Bbr2Gcongestion = 4,
 }
 
+impl CongestionControlAlgorithm {
+    /// Canonical algorithm name accepted by the configuration parser.
+    #[must_use = "the name represents the selected congestion controller"]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Reno => "reno",
+            Self::Cubic => "cubic",
+            Self::Bbr2Gcongestion => "bbr2_gcongestion",
+        }
+    }
+}
+
+#[cfg(feature = "serde")]
+impl serde::Serialize for CongestionControlAlgorithm {
+    fn serialize<S: serde::Serializer>(
+        &self, serializer: S,
+    ) -> std::result::Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.name())
+    }
+}
+
+#[cfg(feature = "serde")]
+impl<'de> serde::Deserialize<'de> for CongestionControlAlgorithm {
+    fn deserialize<D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> std::result::Result<Self, D::Error> {
+        let name = <String as serde::Deserialize>::deserialize(deserializer)?;
+        name.parse().map_err(serde::de::Error::custom)
+    }
+}
+
 impl FromStr for CongestionControlAlgorithm {
     type Err = Error;
 

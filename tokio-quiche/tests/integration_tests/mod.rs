@@ -97,9 +97,9 @@ async fn e2e() -> QuicResult<()> {
 #[tokio::test]
 async fn e2e_client_ip_validation_disabled() -> QuicResult<()> {
     let mut quic_settings = QuicSettings::default();
-    quic_settings.max_recv_udp_payload_size = 1400;
-    quic_settings.max_send_udp_payload_size = 1400;
-    quic_settings.max_idle_timeout = Some(Duration::from_secs(5));
+    quic_settings.transport.max_recv_udp_payload_size = 1400;
+    quic_settings.transport.max_send_udp_payload_size = 1400;
+    quic_settings.transport.max_idle_timeout_ms = Some(5_000);
     quic_settings.disable_client_ip_validation = true;
 
     let hook = TestConnectionHook::new();
@@ -130,8 +130,8 @@ async fn e2e_client_ip_validation_disabled() -> QuicResult<()> {
 #[tokio::test]
 async fn e2e_pooled_send_buffer_disabled() -> QuicResult<()> {
     let mut quic_settings = QuicSettings::default();
-    quic_settings.max_recv_udp_payload_size = 1400;
-    quic_settings.max_send_udp_payload_size = 1400;
+    quic_settings.transport.max_recv_udp_payload_size = 1400;
+    quic_settings.transport.max_send_udp_payload_size = 1400;
     quic_settings.pool_send_buffer = false;
 
     let hook = TestConnectionHook::new();

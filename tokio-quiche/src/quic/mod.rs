@@ -81,7 +81,6 @@
 //! [iqc]: crate::InitialQuicConnection
 
 use std::sync::Arc;
-use std::time::Duration;
 
 use datagram_socket::DatagramSocketRecv;
 use datagram_socket::DatagramSocketSend;
@@ -163,7 +162,7 @@ where
     let (h3_driver, h3_controller) =
         ClientH3Driver::new(&Http3Settings::default());
     let mut params = ConnectionParams::default();
-    params.settings.max_idle_timeout = Some(Duration::from_secs(30));
+    params.settings.transport.max_idle_timeout_ms = Some(30_000);
 
     Ok((
         connect_with_config(socket, host, &params, h3_driver).await?,

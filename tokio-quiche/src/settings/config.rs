@@ -89,12 +89,13 @@ impl Config {
 
         // Preserve the typed capability set instead of duplicating individual
         // flags. The effective set also respects transport pacing policy.
-        let socket_capabilities =
-            if cfg!(feature = "gcongestion") && !quic_settings.enable_pacing {
-                socket_capabilities.without(SocketCapability::TransmitTime)
-            } else {
-                socket_capabilities
-            };
+        let socket_capabilities = if cfg!(feature = "gcongestion") &&
+            !quic_settings.transport.enable_pacing
+        {
+            socket_capabilities.without(SocketCapability::TransmitTime)
+        } else {
+            socket_capabilities
+        };
 
         Ok(Self {
             core: make_quiche_config(params, keylog_file.is_some())?,
@@ -164,76 +165,7 @@ fn make_quiche_config(
         quiche_config_with_tls(params.tls_cert)?
     };
 
-    let quic_settings = &params.settings;
-
-    let alpns: Vec<&[u8]> =
-        quic_settings.alpn.iter().map(Vec::as_slice).collect();
-    config.set_application_protos(&alpns)?;
-
-    if let Some(timeout) = quic_settings.max_idle_timeout {
-        let ms = timeout
-            .as_millis()
-            .try_into()
-            .map_err(|_| "QuicSettings::max_idle_timeout exceeds u64")?;
-        config.set_max_idle_timeout(ms);
-    }
-
-    config.enable_dgram(
-        quic_settings.enable_dgram,
-        quic_settings.dgram_recv_max_queue_len,
-        quic_settings.dgram_send_max_queue_len,
-    );
-
-    config.set_max_recv_udp_payload_size(quic_settings.max_recv_udp_payload_size);
-    config.set_max_send_udp_payload_size(quic_settings.max_send_udp_payload_size);
-    config.set_flow_control_limits(quic_settings.flow);
-    config.set_disable_active_migration(quic_settings.disable_active_migration);
-    config
-        .set_active_connection_id_limit(quic_settings.active_connection_id_limit);
-    config.set_cc_algorithm_name(quic_settings.cc_algorithm.as_str())?;
-    config.set_initial_congestion_window_packets(
-        quic_settings.initial_congestion_window_packets,
-    );
-    config.set_enable_relaxed_loss_threshold(
-        quic_settings.enable_relaxed_loss_threshold,
-    );
-    config.discover_pmtu(quic_settings.discover_path_mtu);
-    config.set_pmtud_max_probes(quic_settings.pmtud_max_probes);
-    config.enable_hystart(quic_settings.enable_hystart);
-
-    config.enable_pacing(quic_settings.enable_pacing);
-    if let Some(max_pacing_rate) = quic_settings.max_pacing_rate {
-        config.set_max_pacing_rate(max_pacing_rate);
-    }
-
-    if quic_settings.verify_peer {
-        config.verify_peer(quic_settings.verify_peer);
-    }
-
-    config.set_enable_send_streams_blocked(
-        quic_settings.enable_send_streams_blocked,
-    );
-    config.grease(quic_settings.grease);
-    config.set_max_amplification_factor(quic_settings.max_amplification_factor);
-    config.set_send_capacity_factor(quic_settings.send_capacity_factor);
-    config.set_ack_delay_exponent(quic_settings.ack_delay_exponent);
-    config.set_max_ack_delay(quic_settings.max_ack_delay);
-    config.set_path_challenge_recv_max_queue_len(
-        quic_settings.max_path_challenge_recv_queue_len,
-    );
-    config.set_stateless_reset_token(quic_settings.stateless_reset_token);
-    config.set_disable_dcid_reuse(quic_settings.disable_dcid_reuse);
-
-    if let Some(track_unknown_transport_params) =
-        quic_settings.track_unknown_transport_parameters
-    {
-        config.enable_track_unknown_transport_parameters(
-            track_unknown_transport_params,
-        );
-    }
-    if params.settings.enable_early_data {
-        config.enable_early_data();
-    }
+    params.settings.transport.apply(&mut config)?;
 
     if should_log_keys {
         config.log_keys();
@@ -323,7 +255,10 @@ mod tests {
     #[test]
     fn invalid_alpn_is_reported_as_configuration_error() {
         let settings = QuicSettings {
-            alpn: vec![vec![b'x'; 256]],
+            transport: quiche::TransportSettings {
+                alpn: vec![vec![b'x'; 256]],
+                ..Default::default()
+            },
             ..QuicSettings::default()
         };
         let params =
