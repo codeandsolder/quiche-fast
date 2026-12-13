@@ -208,6 +208,34 @@ fn get_bytes_mut() -> octets::Result<()> {
 }
 
 #[test]
+fn length_prefixed_subcursors() -> octets::Result<()> {
+    // All three prefix encodings, a valid body, then a prefix with a
+    // truncated body. Both cursor types must consume the prefix only.
+    let bytes = [2, 1, 2, 0, 1, 3, 0x40, 2, 4, 5, 3, 6];
+    let mut immutable = Octets::with_slice(&bytes);
+    let mut writable = bytes;
+    let mut mutable = OctetsMut::with_slice(&mut writable);
+
+    assert_eq!(immutable.get_bytes_with_u8_length()?.as_ref(), [1, 2]);
+    assert_eq!(mutable.get_bytes_with_u8_length()?.as_ref(), [1, 2]);
+    assert_eq!(immutable.get_bytes_with_u16_length()?.as_ref(), [3]);
+    assert_eq!(mutable.get_bytes_with_u16_length()?.as_ref(), [3]);
+    assert_eq!(immutable.get_bytes_with_varint_length()?.as_ref(), [4, 5]);
+    assert_eq!(mutable.get_bytes_with_varint_length()?.as_ref(), [4, 5]);
+    assert!(immutable.get_bytes_with_u8_length().is_err());
+    assert!(mutable.get_bytes_with_u8_length().is_err());
+    assert_eq!(immutable.off(), 11);
+    assert_eq!(mutable.off(), 11);
+    assert_eq!(immutable.peek_bytes(1)?.as_ref(), [6]);
+    assert_eq!(mutable.peek_bytes(1)?.as_ref(), [6]);
+    assert_eq!(immutable.get_bytes(1)?.as_ref(), [6]);
+    assert_eq!(mutable.get_bytes(1)?.as_ref(), [6]);
+    assert_eq!(immutable.cap(), 0);
+    assert_eq!(mutable.cap(), 0);
+    Ok(())
+}
+
+#[test]
 fn peek_bytes() -> octets::Result<()> {
     let d = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
     let mut b = Octets::with_slice(&d);

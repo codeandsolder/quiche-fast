@@ -978,6 +978,24 @@ impl Config {
             v.clamp(MIN_CLIENT_INITIAL_LEN, MAX_SEND_UDP_PAYLOAD_SIZE);
     }
 
+    /// Configure all initial stream and connection credit and receive window
+    /// limits together. Each value follows the same protocol bounds as its
+    /// individual setter.
+    pub fn set_flow_control_limits(&mut self, limits: FlowControlLimits) {
+        self.set_initial_max_data(limits.initial_max_data);
+        self.set_initial_max_stream_data_bidi_local(
+            limits.initial_max_stream_data_bidi_local,
+        );
+        self.set_initial_max_stream_data_bidi_remote(
+            limits.initial_max_stream_data_bidi_remote,
+        );
+        self.set_initial_max_stream_data_uni(limits.initial_max_stream_data_uni);
+        self.set_initial_max_streams_bidi(limits.initial_max_streams_bidi);
+        self.set_initial_max_streams_uni(limits.initial_max_streams_uni);
+        self.set_max_connection_window(limits.max_connection_window);
+        self.set_max_stream_window(limits.max_stream_window);
+    }
+
     /// Sets the `initial_max_data` transport parameter.
     ///
     /// When set to a non-zero value quiche will only allow at most `v` bytes of
@@ -2033,19 +2051,7 @@ pub fn connect(
     server_name: Option<&str>, scid: &ConnectionId, local: SocketAddr,
     peer: SocketAddr, config: &mut Config,
 ) -> Result<Connection> {
-    let mut conn = Connection::new(
-        scid,
-        ConnectionStart::Client { dcid: None },
-        local,
-        peer,
-        config,
-    )?;
-
-    if let Some(server_name) = server_name {
-        conn.handshake.set_host_name(server_name)?;
-    }
-
-    Ok(conn)
+    connect_with_buffer_factory(server_name, scid, local, peer, config)
 }
 
 /// Creates a new client-side connection using the given DCID initially.
@@ -2071,19 +2077,14 @@ pub fn connect_with_dcid(
     server_name: Option<&str>, scid: &ConnectionId, dcid: &ConnectionId,
     local: SocketAddr, peer: SocketAddr, config: &mut Config,
 ) -> Result<Connection> {
-    let mut conn = Connection::new(
+    connect_with_dcid_and_buffer_factory(
+        server_name,
         scid,
-        ConnectionStart::Client { dcid: Some(dcid) },
+        dcid,
         local,
         peer,
         config,
-    )?;
-
-    if let Some(server_name) = server_name {
-        conn.handshake.set_host_name(server_name)?;
-    }
-
-    Ok(conn)
+    )
 }
 
 /// Creates a new client-side connection, with a custom buffer generation
@@ -2101,19 +2102,7 @@ pub fn connect_with_buffer_factory<F: BufFactory>(
     server_name: Option<&str>, scid: &ConnectionId, local: SocketAddr,
     peer: SocketAddr, config: &mut Config,
 ) -> Result<Connection<F>> {
-    let mut conn = Connection::new(
-        scid,
-        ConnectionStart::Client { dcid: None },
-        local,
-        peer,
-        config,
-    )?;
-
-    if let Some(server_name) = server_name {
-        conn.handshake.set_host_name(server_name)?;
-    }
-
-    Ok(conn)
+    connect_client(server_name, scid, None, local, peer, config)
 }
 
 /// Creates a new client-side connection with custom buffers and initial DCID.
@@ -2137,9 +2126,18 @@ pub fn connect_with_dcid_and_buffer_factory<F: BufFactory>(
     server_name: Option<&str>, scid: &ConnectionId, dcid: &ConnectionId,
     local: SocketAddr, peer: SocketAddr, config: &mut Config,
 ) -> Result<Connection<F>> {
+    connect_client(server_name, scid, Some(dcid), local, peer, config)
+}
+
+// Keep TLS hostname setup and initial DCID validation in the same client
+// construction path regardless of buffer factory or CID selection.
+fn connect_client<F: BufFactory>(
+    server_name: Option<&str>, scid: &ConnectionId, dcid: Option<&ConnectionId>,
+    local: SocketAddr, peer: SocketAddr, config: &mut Config,
+) -> Result<Connection<F>> {
     let mut conn = Connection::new(
         scid,
-        ConnectionStart::Client { dcid: Some(dcid) },
+        ConnectionStart::Client { dcid },
         local,
         peer,
         config,
@@ -10453,6 +10451,7 @@ pub mod test_utils;
 #[cfg(test)]
 mod tests;
 
+pub use crate::flowcontrol::FlowControlLimits;
 pub use crate::packet::ConnectionId;
 pub use crate::packet::Header;
 pub use crate::packet::Type;

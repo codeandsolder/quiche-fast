@@ -138,9 +138,9 @@ struct JsonReport<'a> {
 fn json_headers(headers: &[quiche::h3::Header]) -> Vec<JsonHeader<'_>> {
     headers
         .iter()
-        .map(|header| JsonHeader {
-            name: String::from_utf8_lossy(header.name()),
-            value: String::from_utf8_lossy(header.value()),
+        .map(|header| {
+            let (name, value) = header.as_lossy_strs();
+            JsonHeader { name, value }
         })
         .collect()
 }
@@ -169,18 +169,6 @@ fn dump_json(reqs: &[Http3Request], output_sink: &mut dyn FnMut(&str)) {
         },
         Err(error) => error!("cannot serialize HTTP response report: {error}"),
     }
-}
-
-#[must_use = "the converted headers are needed by the caller"]
-pub fn hdrs_to_strings(hdrs: &[quiche::h3::Header]) -> Vec<(String, String)> {
-    hdrs.iter()
-        .map(|h| {
-            let name = String::from_utf8_lossy(h.name()).to_string();
-            let value = String::from_utf8_lossy(h.value()).to_string();
-
-            (name, value)
-        })
-        .collect()
 }
 
 /// Generate a new source connection ID and reset token.
@@ -976,9 +964,8 @@ impl Http3Conn {
         index: &str, request: &[quiche::h3::Header],
     ) -> Option<PartialResponse> {
         info!(
-            "{} got request {:?} on stream {stream_id}",
-            conn.trace_id(),
-            hdrs_to_strings(request)
+            "{} got request {request:?} on stream {stream_id}",
+            conn.trace_id()
         );
         self.largest_processed_request =
             self.largest_processed_request.max(stream_id);

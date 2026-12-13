@@ -233,26 +233,34 @@ fn config_from_matches(matches: &ArgMatches) -> Result<Config, String> {
         library.send_capacity_factor,
     );
     let flow = &mut library.flow;
-    flow.data = optional_number(matches, "max-data", flow.data);
-    flow.stream_data_bidi_local = optional_number(
+    flow.initial_max_data =
+        optional_number(matches, "max-data", flow.initial_max_data);
+    flow.initial_max_stream_data_bidi_local = optional_number(
         matches,
         "max-stream-data-bidi-local",
-        flow.stream_data_bidi_local,
+        flow.initial_max_stream_data_bidi_local,
     );
-    flow.stream_data_bidi_remote = optional_number(
+    flow.initial_max_stream_data_bidi_remote = optional_number(
         matches,
         "max-stream-data-bidi-remote",
-        flow.stream_data_bidi_remote,
+        flow.initial_max_stream_data_bidi_remote,
     );
-    flow.stream_data_uni =
-        optional_number(matches, "max-stream-data-uni", flow.stream_data_uni);
-    flow.streams_bidi =
-        optional_number(matches, "max-streams-bidi", flow.streams_bidi);
-    flow.streams_uni =
-        optional_number(matches, "max-streams-uni", flow.streams_uni);
-    flow.window = optional_number(matches, "max-window", flow.window);
-    flow.stream_window =
-        optional_number(matches, "max-stream-window", flow.stream_window);
+    flow.initial_max_stream_data_uni = optional_number(
+        matches,
+        "max-stream-data-uni",
+        flow.initial_max_stream_data_uni,
+    );
+    flow.initial_max_streams_bidi = optional_number(
+        matches,
+        "max-streams-bidi",
+        flow.initial_max_streams_bidi,
+    );
+    flow.initial_max_streams_uni =
+        optional_number(matches, "max-streams-uni", flow.initial_max_streams_uni);
+    flow.max_connection_window =
+        optional_number(matches, "max-window", flow.max_connection_window);
+    flow.max_stream_window =
+        optional_number(matches, "max-stream-window", flow.max_stream_window);
     if matches.get_flag("enable-dgram") {
         let defaults = DatagramQueues::default();
         library.datagrams = Some(DatagramQueues {
@@ -423,8 +431,8 @@ mod config_tests {
         let defaults = config_from_matches(
             &command().try_get_matches_from(["h3i", "example.org"])?,
         )?;
-        assert_eq!(defaults.library.flow.data, 10_000_000);
-        assert_eq!(defaults.library.flow.stream_data_uni, 1_000_000);
+        assert_eq!(defaults.library.flow.initial_max_data, 10_000_000);
+        assert_eq!(defaults.library.flow.initial_max_stream_data_uni, 1_000_000);
         assert!(defaults.library.datagrams.is_none());
         let matches = command().try_get_matches_from([
             "h3i",
@@ -453,8 +461,8 @@ mod config_tests {
                 library.tls.early_data &&
                 !library.tls.verify_peer
         );
-        assert_eq!(library.flow.data, 32);
-        assert_eq!(library.flow.stream_data_uni, 123);
+        assert_eq!(library.flow.initial_max_data, 32);
+        assert_eq!(library.flow.initial_max_stream_data_uni, 123);
         assert_eq!(
             library.datagrams.as_ref().map(|queues| queues.receive),
             Some(10)

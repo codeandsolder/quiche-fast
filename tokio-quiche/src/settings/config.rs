@@ -186,18 +186,7 @@ fn make_quiche_config(
 
     config.set_max_recv_udp_payload_size(quic_settings.max_recv_udp_payload_size);
     config.set_max_send_udp_payload_size(quic_settings.max_send_udp_payload_size);
-    config.set_initial_max_data(quic_settings.initial_max_data);
-    config.set_initial_max_stream_data_bidi_local(
-        quic_settings.initial_max_stream_data_bidi_local,
-    );
-    config.set_initial_max_stream_data_bidi_remote(
-        quic_settings.initial_max_stream_data_bidi_remote,
-    );
-    config.set_initial_max_stream_data_uni(
-        quic_settings.initial_max_stream_data_uni,
-    );
-    config.set_initial_max_streams_bidi(quic_settings.initial_max_streams_bidi);
-    config.set_initial_max_streams_uni(quic_settings.initial_max_streams_uni);
+    config.set_flow_control_limits(quic_settings.flow);
     config.set_disable_active_migration(quic_settings.disable_active_migration);
     config
         .set_active_connection_id_limit(quic_settings.active_connection_id_limit);
@@ -221,8 +210,6 @@ fn make_quiche_config(
         config.verify_peer(quic_settings.verify_peer);
     }
 
-    config.set_max_connection_window(quic_settings.max_connection_window);
-    config.set_max_stream_window(quic_settings.max_stream_window);
     config.set_enable_send_streams_blocked(
         quic_settings.enable_send_streams_blocked,
     );

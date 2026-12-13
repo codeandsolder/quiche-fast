@@ -49,7 +49,10 @@ fuzzing = []
 ffi = ["dep:cdylib-link-lines", "dep:socket2"]
 
 # Exposes internal APIs that have no stability guarantees across versions.
-internal = ["dep:serde"]
+internal = ["serde"]
+
+# Serialize reusable configuration values without enabling internal APIs.
+serde = ["dep:serde"]
 
 # Enable qlog support with serde_json for extension data
 qlog = ["dep:qlog", "dep:serde_json"]

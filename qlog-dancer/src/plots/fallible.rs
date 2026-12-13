@@ -67,9 +67,12 @@ pub(super) fn checked_time_range(
         return Ok(low..high);
     }
     let padding = (low.abs() * f64::EPSILON * 64.0).max(1.0);
+    // At the finite limits of f64, padding is necessarily one-sided.
     let lower = low - padding;
     let upper = high + padding;
-    if lower.is_finite() && upper.is_finite() && lower < upper {
+    let lower = if lower.is_finite() { lower } else { low };
+    let upper = if upper.is_finite() { upper } else { high };
+    if lower < upper {
         Ok(lower..upper)
     } else {
         Err(invalid_chart("chart time range cannot be represented"))

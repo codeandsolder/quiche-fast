@@ -123,18 +123,9 @@ fn create_config(args: &H3iConfig) -> QuicSettings {
     quic_settings.send_capacity_factor = args.send_capacity_factor;
     quic_settings.max_recv_udp_payload_size = MAX_DATAGRAM_SIZE;
     quic_settings.max_send_udp_payload_size = MAX_DATAGRAM_SIZE;
-    quic_settings.initial_max_data = args.flow.data;
-    quic_settings.initial_max_stream_data_bidi_local =
-        args.flow.stream_data_bidi_local;
-    quic_settings.initial_max_stream_data_bidi_remote =
-        args.flow.stream_data_bidi_remote;
-    quic_settings.initial_max_stream_data_uni = args.flow.stream_data_uni;
-    quic_settings.initial_max_streams_bidi = args.flow.streams_bidi;
-    quic_settings.initial_max_streams_uni = args.flow.streams_uni;
+    quic_settings.flow = args.flow;
     quic_settings.disable_active_migration = true;
     quic_settings.active_connection_id_limit = 0;
-    quic_settings.max_connection_window = args.flow.window;
-    quic_settings.max_stream_window = args.flow.stream_window;
     quic_settings.enable_send_streams_blocked = true;
     quic_settings.grease = false;
 

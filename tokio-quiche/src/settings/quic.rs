@@ -71,41 +71,9 @@ pub struct QuicSettings {
     /// Defaults to `false`.
     pub enable_early_data: bool,
 
-    /// Sets the `initial_max_data` transport parameter.
-    ///
-    /// Defaults to 10 MB.
-    #[serde(default = "QuicSettings::default_initial_max_data")]
-    pub initial_max_data: u64,
-
-    /// Sets the `initial_max_stream_data_bidi_local` transport parameter.
-    ///
-    /// Defaults to 1 MB.
-    #[serde(default = "QuicSettings::default_initial_max_stream_data")]
-    pub initial_max_stream_data_bidi_local: u64,
-
-    /// Sets the `initial_max_stream_data_bidi_remote` transport parameter.
-    ///
-    /// Defaults to 1 MB.
-    #[serde(default = "QuicSettings::default_initial_max_stream_data")]
-    pub initial_max_stream_data_bidi_remote: u64,
-
-    /// Sets the `initial_max_stream_data_uni` transport parameter.
-    ///
-    /// Defaults to 1 MB.
-    #[serde(default = "QuicSettings::default_initial_max_stream_data")]
-    pub initial_max_stream_data_uni: u64,
-
-    /// Sets the `initial_max_streams_bidi` transport parameter.
-    ///
-    /// Defaults to `100`.
-    #[serde(default = "QuicSettings::default_initial_max_streams")]
-    pub initial_max_streams_bidi: u64,
-
-    /// Sets the `initial_max_streams_uni` transport parameter.
-    ///
-    /// Defaults to `100`.
-    #[serde(default = "QuicSettings::default_initial_max_streams")]
-    pub initial_max_streams_uni: u64,
+    /// Initial flow-control credit and receive window ceilings.
+    #[serde(flatten)]
+    pub flow: quiche::FlowControlLimits,
 
     /// Configures the max idle timeout of the connection in milliseconds. The
     /// real idle timeout is the minimum of this and the peer's
@@ -266,18 +234,6 @@ pub struct QuicSettings {
     /// [`verify_peer()`]: https://docs.rs/quiche/latest/quiche/struct.Config.html#method.verify_peer
     pub verify_peer: bool,
 
-    /// The maximum size of the receiver connection flow control window.
-    ///
-    /// Defaults to 24MB.
-    #[serde(default = "QuicSettings::default_max_connection_window")]
-    pub max_connection_window: u64,
-
-    /// The maximum size of the receiver stream flow control window.
-    ///
-    /// Defaults to 16MB.
-    #[serde(default = "QuicSettings::default_max_stream_window")]
-    pub max_stream_window: u64,
-
     /// If true, send an advisory `STREAMS_BLOCKED` frame when the
     /// application's local stream creation attempts fail due to the
     /// peer advertised `MAX_STREAMS` limit.
@@ -391,21 +347,6 @@ impl QuicSettings {
     }
 
     #[inline]
-    const fn default_initial_max_data() -> u64 {
-        10_000_000
-    }
-
-    #[inline]
-    const fn default_initial_max_stream_data() -> u64 {
-        1_000_000
-    }
-
-    #[inline]
-    const fn default_initial_max_streams() -> u64 {
-        100
-    }
-
-    #[inline]
     #[expect(
         clippy::unnecessary_wraps,
         reason = "Serde's default function must return the field's optional type; explicit null disables the timeout"
@@ -450,16 +391,6 @@ impl QuicSettings {
         // at least 70 connections are dequeued per second. A backlog of 1024
         // therefore limits queueing latency to about 15 seconds.
         1024
-    }
-
-    #[inline]
-    const fn default_max_connection_window() -> u64 {
-        24 * 1024 * 1024
-    }
-
-    #[inline]
-    const fn default_max_stream_window() -> u64 {
-        16 * 1024 * 1024
     }
 
     #[inline]
@@ -511,14 +442,7 @@ impl Default for QuicSettings {
             dgram_recv_max_queue_len: Self::default_dgram_max_queue_len(),
             dgram_send_max_queue_len: Self::default_dgram_max_queue_len(),
             enable_early_data: false,
-            initial_max_data: Self::default_initial_max_data(),
-            initial_max_stream_data_bidi_local:
-                Self::default_initial_max_stream_data(),
-            initial_max_stream_data_bidi_remote:
-                Self::default_initial_max_stream_data(),
-            initial_max_stream_data_uni: Self::default_initial_max_stream_data(),
-            initial_max_streams_bidi: Self::default_initial_max_streams(),
-            initial_max_streams_uni: Self::default_initial_max_streams(),
+            flow: quiche::FlowControlLimits::default(),
             max_idle_timeout: Self::default_max_idle_timeout(),
             disable_active_migration: Self::default_disable_active_migration(),
             active_connection_id_limit: Self::default_active_connection_id_limit(
@@ -543,8 +467,6 @@ impl Default for QuicSettings {
             handshake_timeout: None,
             listen_backlog: Self::default_listen_backlog(),
             verify_peer: false,
-            max_connection_window: Self::default_max_connection_window(),
-            max_stream_window: Self::default_max_stream_window(),
             enable_send_streams_blocked: false,
             grease: Self::default_grease(),
             max_amplification_factor: Self::default_amplification_factor(),
@@ -576,6 +498,26 @@ mod test {
             serde_json::to_value(&defaults)?
         );
         assert_eq!(decoded.alpn, defaults.alpn);
+        Ok(())
+    }
+
+    #[test]
+    fn flow_control_fields_share_defaults_and_preserve_explicit_zero()
+    -> Result<(), serde_json::Error> {
+        let settings: QuicSettings = serde_json::from_str(
+            r#"{"initial_max_data":0,"initial_max_streams_bidi":42,"max_stream_window":9000}"#,
+        )?;
+        let defaults = quiche::FlowControlLimits::default();
+        assert_eq!(settings.flow, quiche::FlowControlLimits {
+            initial_max_data: 0,
+            initial_max_streams_bidi: 42,
+            max_stream_window: 9000,
+            ..defaults
+        });
+        let encoded = serde_json::to_value(&settings)?;
+        assert_eq!(encoded["initial_max_data"], 0);
+        assert_eq!(encoded["initial_max_streams_bidi"], 42);
+        assert_eq!(encoded["max_stream_window"], 9000);
         Ok(())
     }
 

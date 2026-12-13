@@ -37,6 +37,52 @@ const WINDOW_INCREASE_FACTOR: u64 = 2;
 // update is within RTT * this constant.
 const WINDOW_TRIGGER_FACTOR: u32 = 2;
 
+/// Application flow-control configuration shared by the synchronous and
+/// asynchronous clients and servers.
+///
+/// These defaults opt into usable stream credit; creating a raw
+/// [`crate::Config`] still starts with zero initial credit as required by
+/// its existing contract.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(default)
+)]
+pub struct FlowControlLimits {
+    /// Initial connection-wide receive credit, in bytes.
+    pub initial_max_data: u64,
+    /// Initial receive credit for locally initiated bidirectional streams.
+    pub initial_max_stream_data_bidi_local: u64,
+    /// Initial receive credit for remotely initiated bidirectional streams.
+    pub initial_max_stream_data_bidi_remote: u64,
+    /// Initial receive credit for unidirectional streams.
+    pub initial_max_stream_data_uni: u64,
+    /// Initial peer bidirectional stream limit.
+    pub initial_max_streams_bidi: u64,
+    /// Initial peer unidirectional stream limit.
+    pub initial_max_streams_uni: u64,
+    /// Maximum connection receive window, in bytes.
+    pub max_connection_window: u64,
+    /// Maximum stream receive window, in bytes.
+    pub max_stream_window: u64,
+}
+
+impl Default for FlowControlLimits {
+    fn default() -> Self {
+        Self {
+            initial_max_data: 10_000_000,
+            initial_max_stream_data_bidi_local: 1_000_000,
+            initial_max_stream_data_bidi_remote: 1_000_000,
+            initial_max_stream_data_uni: 1_000_000,
+            initial_max_streams_bidi: 100,
+            initial_max_streams_uni: 100,
+            max_connection_window: 24 * 1024 * 1024,
+            max_stream_window: 16 * 1024 * 1024,
+        }
+    }
+}
+
 #[derive(Default, Debug)]
 pub struct FlowControl {
     /// Total consumed bytes by the receiver.

@@ -144,7 +144,7 @@ macro_rules! put_u {
 // Keep their implementations together while preserving the slice-specific
 // borrow lifetimes and const methods, with no extra stored length.
 macro_rules! cursor_operations {
-    () => {
+    ($read_lifetime:lifetime) => {
         /// Reads an unsigned 8-bit integer from the current offset and advances
         /// the buffer.
         ///
@@ -235,6 +235,90 @@ macro_rules! cursor_operations {
             Ok(out)
         }
 
+        /// Reads `len` bytes from the current offset without copying and advances
+        /// the buffer.
+        ///
+        /// # Errors
+        /// Returns [`BufferTooShortError`] when the requested operation cannot be
+        /// completed within the available buffer or encoding width.
+        pub fn get_bytes(
+            &mut self, len: usize,
+        ) -> Result<Octets<$read_lifetime>> {
+            if self.cap() < len {
+                return Err(BufferTooShortError);
+            }
+
+            let out = Octets {
+                buf: &self.buf[self.off..self.off + len],
+                off: 0,
+            };
+
+            self.off += len;
+
+            Ok(out)
+        }
+
+        /// Reads `len` bytes from the current offset without copying and advances
+        /// the buffer, where `len` is an unsigned 8-bit integer prefix.
+        ///
+        /// # Errors
+        /// Returns [`BufferTooShortError`] when the requested operation cannot be
+        /// completed within the available buffer or encoding width.
+        pub fn get_bytes_with_u8_length(
+            &mut self,
+        ) -> Result<Octets<$read_lifetime>> {
+            let len = self.get_u8()?;
+            self.get_bytes(len as usize)
+        }
+
+        /// Reads `len` bytes from the current offset without copying and advances
+        /// the buffer, where `len` is an unsigned 16-bit integer prefix in
+        /// network byte-order.
+        ///
+        /// # Errors
+        /// Returns [`BufferTooShortError`] when the requested operation cannot be
+        /// completed within the available buffer or encoding width.
+        pub fn get_bytes_with_u16_length(
+            &mut self,
+        ) -> Result<Octets<$read_lifetime>> {
+            let len = self.get_u16()?;
+            self.get_bytes(len as usize)
+        }
+
+        /// Reads `len` bytes from the current offset without copying and advances
+        /// the buffer, where `len` is an unsigned variable-length integer prefix
+        /// in network byte-order.
+        ///
+        /// # Errors
+        /// Returns [`BufferTooShortError`] when the requested operation cannot be
+        /// completed within the available buffer or encoding width.
+        pub fn get_bytes_with_varint_length(
+            &mut self,
+        ) -> Result<Octets<$read_lifetime>> {
+            let len = usize::try_from(self.get_varint()?)
+                .map_err(|_| BufferTooShortError)?;
+            self.get_bytes(len)
+        }
+
+        /// Reads `len` bytes from the current offset without copying and without
+        /// advancing the buffer.
+        ///
+        /// # Errors
+        /// Returns [`BufferTooShortError`] when the requested operation cannot be
+        /// completed within the available buffer or encoding width.
+        pub fn peek_bytes(&self, len: usize) -> Result<Octets<$read_lifetime>> {
+            if self.cap() < len {
+                return Err(BufferTooShortError);
+            }
+
+            let out = Octets {
+                buf: &self.buf[self.off..self.off + len],
+                off: 0,
+            };
+
+            Ok(out)
+        }
+
         /// Rewinds the buffer offset by `len` elements.
         ///
         /// # Errors
@@ -314,7 +398,7 @@ pub struct Octets<'a> {
 }
 
 impl<'a> Octets<'a> {
-    cursor_operations!();
+    cursor_operations!('a);
 
     /// Creates an `Octets` from the given slice, without copying.
     ///
@@ -323,63 +407,6 @@ impl<'a> Octets<'a> {
     #[must_use = "the returned cursor borrows the input bytes"]
     pub const fn with_slice(buf: &'a [u8]) -> Self {
         Octets { buf, off: 0 }
-    }
-
-    /// Reads `len` bytes from the current offset without copying and advances
-    /// the buffer.
-    ///
-    /// # Errors
-    /// Returns [`BufferTooShortError`] when the requested operation cannot be
-    /// completed within the available buffer or encoding width.
-    pub fn get_bytes(&mut self, len: usize) -> Result<Self> {
-        if self.cap() < len {
-            return Err(BufferTooShortError);
-        }
-
-        let out = Octets {
-            buf: &self.buf[self.off..self.off + len],
-            off: 0,
-        };
-
-        self.off += len;
-
-        Ok(out)
-    }
-
-    /// Reads `len` bytes from the current offset without copying and advances
-    /// the buffer, where `len` is an unsigned 8-bit integer prefix.
-    ///
-    /// # Errors
-    /// Returns [`BufferTooShortError`] when the requested operation cannot be
-    /// completed within the available buffer or encoding width.
-    pub fn get_bytes_with_u8_length(&mut self) -> Result<Self> {
-        let len = self.get_u8()?;
-        self.get_bytes(len as usize)
-    }
-
-    /// Reads `len` bytes from the current offset without copying and advances
-    /// the buffer, where `len` is an unsigned 16-bit integer prefix in network
-    /// byte-order.
-    ///
-    /// # Errors
-    /// Returns [`BufferTooShortError`] when the requested operation cannot be
-    /// completed within the available buffer or encoding width.
-    pub fn get_bytes_with_u16_length(&mut self) -> Result<Self> {
-        let len = self.get_u16()?;
-        self.get_bytes(len as usize)
-    }
-
-    /// Reads `len` bytes from the current offset without copying and advances
-    /// the buffer, where `len` is an unsigned variable-length integer prefix
-    /// in network byte-order.
-    ///
-    /// # Errors
-    /// Returns [`BufferTooShortError`] when the requested operation cannot be
-    /// completed within the available buffer or encoding width.
-    pub fn get_bytes_with_varint_length(&mut self) -> Result<Self> {
-        let len = usize::try_from(self.get_varint()?)
-            .map_err(|_| BufferTooShortError)?;
-        self.get_bytes(len)
     }
 
     /// Decodes a Huffman-encoded value from the current offset.
@@ -451,25 +478,6 @@ impl<'a> Octets<'a> {
         Ok(out)
     }
 
-    /// Reads `len` bytes from the current offset without copying and without
-    /// advancing the buffer.
-    ///
-    /// # Errors
-    /// Returns [`BufferTooShortError`] when the requested operation cannot be
-    /// completed within the available buffer or encoding width.
-    pub fn peek_bytes(&self, len: usize) -> Result<Self> {
-        if self.cap() < len {
-            return Err(BufferTooShortError);
-        }
-
-        let out = Octets {
-            buf: &self.buf[self.off..self.off + len],
-            off: 0,
-        };
-
-        Ok(out)
-    }
-
     /// Returns a slice of `len` elements from the current offset.
     ///
     /// # Errors
@@ -520,7 +528,7 @@ pub struct OctetsMut<'a> {
 }
 
 impl<'a> OctetsMut<'a> {
-    cursor_operations!();
+    cursor_operations!('_);
 
     /// Creates an `OctetsMut` from the given slice, without copying.
     ///
@@ -611,27 +619,6 @@ impl<'a> OctetsMut<'a> {
     /// # Errors
     /// Returns [`BufferTooShortError`] when the requested operation cannot be
     /// completed within the available buffer or encoding width.
-    pub fn get_bytes(&mut self, len: usize) -> Result<Octets<'_>> {
-        if self.cap() < len {
-            return Err(BufferTooShortError);
-        }
-
-        let out = Octets {
-            buf: &self.buf[self.off..self.off + len],
-            off: 0,
-        };
-
-        self.off += len;
-
-        Ok(out)
-    }
-
-    /// Reads `len` bytes from the current offset without copying and advances
-    /// the buffer.
-    ///
-    /// # Errors
-    /// Returns [`BufferTooShortError`] when the requested operation cannot be
-    /// completed within the available buffer or encoding width.
     pub fn get_bytes_mut(&mut self, len: usize) -> Result<OctetsMut<'_>> {
         if self.cap() < len {
             return Err(BufferTooShortError);
@@ -643,61 +630,6 @@ impl<'a> OctetsMut<'a> {
         };
 
         self.off += len;
-
-        Ok(out)
-    }
-
-    /// Reads `len` bytes from the current offset without copying and advances
-    /// the buffer, where `len` is an unsigned 8-bit integer prefix.
-    ///
-    /// # Errors
-    /// Returns [`BufferTooShortError`] when the requested operation cannot be
-    /// completed within the available buffer or encoding width.
-    pub fn get_bytes_with_u8_length(&mut self) -> Result<Octets<'_>> {
-        let len = self.get_u8()?;
-        self.get_bytes(len as usize)
-    }
-
-    /// Reads `len` bytes from the current offset without copying and advances
-    /// the buffer, where `len` is an unsigned 16-bit integer prefix in network
-    /// byte-order.
-    ///
-    /// # Errors
-    /// Returns [`BufferTooShortError`] when the requested operation cannot be
-    /// completed within the available buffer or encoding width.
-    pub fn get_bytes_with_u16_length(&mut self) -> Result<Octets<'_>> {
-        let len = self.get_u16()?;
-        self.get_bytes(len as usize)
-    }
-
-    /// Reads `len` bytes from the current offset without copying and advances
-    /// the buffer, where `len` is an unsigned variable-length integer prefix
-    /// in network byte-order.
-    ///
-    /// # Errors
-    /// Returns [`BufferTooShortError`] when the requested operation cannot be
-    /// completed within the available buffer or encoding width.
-    pub fn get_bytes_with_varint_length(&mut self) -> Result<Octets<'_>> {
-        let len = usize::try_from(self.get_varint()?)
-            .map_err(|_| BufferTooShortError)?;
-        self.get_bytes(len)
-    }
-
-    /// Reads `len` bytes from the current offset without copying and without
-    /// advancing the buffer.
-    ///
-    /// # Errors
-    /// Returns [`BufferTooShortError`] when the requested operation cannot be
-    /// completed within the available buffer or encoding width.
-    pub fn peek_bytes(&self, len: usize) -> Result<Octets<'_>> {
-        if self.cap() < len {
-            return Err(BufferTooShortError);
-        }
-
-        let out = Octets {
-            buf: &self.buf[self.off..self.off + len],
-            off: 0,
-        };
 
         Ok(out)
     }

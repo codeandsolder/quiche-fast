@@ -47,8 +47,8 @@ pub fn h3i_config(url: &str) -> Result<h3i::config::Config, ClientError> {
 
     let mut config = h3i::config::Config::new("test.com")?;
     config.idle_timeout = 2000;
-    config.flow.data = 1_000_000;
-    config.flow.stream_data_uni = 100_000;
+    config.flow.initial_max_data = 1_000_000;
+    config.flow.initial_max_stream_data_uni = 100_000;
     config.endpoint.connect_to = Some(final_url.parse().map_err(|error| {
         ClientError::Other(format!("invalid fixture address: {error}"))
     })?);

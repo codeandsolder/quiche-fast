@@ -197,148 +197,136 @@ impl RangeSet {
     }
 }
 
-impl InlineRangeSet {
-    fn insert(&mut self, item: Range<u64>) {
-        if self.capacity == 0 {
+// Keep the interval algebra and eviction policy independent of storage.
+// The two representations only provide ordered lookup and mutation. This
+// preserves allocation-free small sets and logarithmic large-set lookups.
+trait RangeStorage {
+    fn capacity(&self) -> usize;
+    fn len(&self) -> usize;
+    fn first_range(&self) -> Option<Range<u64>>;
+    fn prev_to(&self, item: u64) -> Option<Range<u64>>;
+    fn next_to(&self, item: u64) -> Option<Range<u64>>;
+    fn remove(&mut self, start: u64);
+    fn pop_first(&mut self);
+    fn put_range(&mut self, range: Range<u64>);
+    fn clear(&mut self);
+
+    #[inline]
+    fn insert(&mut self, mut range: Range<u64>) {
+        if self.capacity() == 0 || range.is_empty() {
             return;
         }
 
-        let start = item.start;
-        let mut end = item.end;
-        let mut pos = 0;
-
-        loop {
-            if let Some((s, e)) = self.inner.get_mut(pos) {
-                if start > *e {
-                    // Skip while start is greater than end
-                    pos += 1;
-                    continue;
-                }
-
-                if end < *s {
-                    // Inserted range is entirely before this range. Insert
-                    // and return.
-                    if self.inner.len() == self.capacity {
-                        // The incoming range itself is lowest, so it is
-                        // the range that must be discarded.
-                        if pos == 0 {
-                            return;
-                        }
-                        self.inner.remove(0);
-                        pos -= 1;
-                    }
-
-                    self.inner.insert(pos, (start, end));
-                    return;
-                }
-
-                // At this point, `start <= *e`.
-                if start < *s {
-                    // We know we are completely past the previous range, so
-                    // we can simply adjust the lower bound.
-                    *s = start;
-                }
-
-                if end > *e {
-                    // Check for overlap between the expanded range and the
-                    // next range.
-                    *e = end;
-                    break;
-                }
+        // A contained range cannot change the collection or its capacity.
+        if let Some(prev) =
+            self.prev_to(range.start).filter(|r| r.end >= range.start)
+        {
+            if prev.end >= range.end {
                 return;
             }
-            if self.inner.len() == self.capacity {
-                self.inner.remove(0);
-            }
-
-            self.inner.push((start, end));
-            return;
+            self.remove(prev.start);
+            range.start = prev.start;
         }
 
-        // Merge any newly overlapping ranges
-        while let Some((s, e)) = self.inner.get(pos + 1).copied() {
-            if end < s {
-                // We are done, since the next range is completely disjoint
-                break;
-            }
-
-            let new_e = e.max(end);
-            self.inner[pos].1 = new_e;
-            end = new_e;
-            self.inner.remove(pos + 1);
+        while let Some(next) =
+            self.next_to(range.start).filter(|r| r.start <= range.end)
+        {
+            self.remove(next.start);
+            range.end = range.end.max(next.end);
         }
+
+        if self.len() >= self.capacity() {
+            // Evict the lowest-valued disjoint range, which may be the
+            // incoming range itself.
+            if self
+                .first_range()
+                .is_some_and(|first| range.start < first.start)
+            {
+                return;
+            }
+            self.pop_first();
+        }
+        self.put_range(range);
     }
 
+    #[inline]
     fn remove_until(&mut self, largest: u64) {
-        while let Some((s, e)) = self.inner.first_mut() {
-            if largest >= *e {
-                self.inner.remove(0);
-                continue;
+        // Every representable half-open range excludes u64::MAX.
+        let Some(first_remaining) = largest.checked_add(1) else {
+            self.clear();
+            return;
+        };
+        while let Some(first) = self.first_range() {
+            if first.start >= first_remaining {
+                break;
             }
-
-            *s = (largest + 1).max(*s);
-            if *s == *e {
-                self.inner.remove(0);
+            self.pop_first();
+            if first.end > first_remaining {
+                self.put_range(first_remaining..first.end);
+                break;
             }
-
-            break;
         }
     }
 }
 
-impl BTreeRangeSet {
-    fn insert(&mut self, item: Range<u64>) {
-        if self.capacity == 0 || item.is_empty() {
-            return;
-        }
-
-        let mut start = item.start;
-        let mut end = item.end;
-
-        // Merge the predecessor if it overlaps or touches the new range.
-        if let Some(r) = self.prev_to(start).filter(|r| r.end >= start) {
-            self.inner.remove(&r.start);
-            start = r.start;
-            end = end.max(r.end);
-        }
-
-        // Because ranges are sorted and disjoint, the next range can be
-        // merged precisely when its start is no greater than the current end.
-        while let Some(r) = self.next_to(start).filter(|r| r.start <= end) {
-            self.inner.remove(&r.start);
-            end = end.max(r.end);
-        }
-
-        if self.inner.len() >= self.capacity {
-            if self
-                .inner
-                .first_key_value()
-                .is_some_and(|(&first, _)| start < first)
-            {
-                return;
-            }
-            self.inner.pop_first();
-        }
-        self.inner.insert(start, end);
+impl RangeStorage for InlineRangeSet {
+    fn capacity(&self) -> usize {
+        self.capacity
     }
 
-    fn remove_until(&mut self, largest: u64) {
-        // Every representable half-open range excludes u64::MAX.
-        let Some(first_remaining) = largest.checked_add(1) else {
-            self.inner.clear();
-            return;
-        };
+    fn len(&self) -> usize {
+        self.inner.len()
+    }
 
-        while let Some((&start, &end)) = self.inner.first_key_value() {
-            if start >= first_remaining {
-                break;
-            }
-            self.inner.pop_first();
-            if end > first_remaining {
-                self.inner.insert(first_remaining, end);
-                break;
-            }
-        }
+    fn first_range(&self) -> Option<Range<u64>> {
+        self.inner.first().map(|&(s, e)| s..e)
+    }
+
+    fn prev_to(&self, item: u64) -> Option<Range<u64>> {
+        self.inner
+            .iter()
+            .rev()
+            .find(|&&(s, _)| s <= item)
+            .map(|&(s, e)| s..e)
+    }
+
+    fn next_to(&self, item: u64) -> Option<Range<u64>> {
+        self.inner
+            .iter()
+            .find(|&&(s, _)| s >= item)
+            .map(|&(s, e)| s..e)
+    }
+
+    fn remove(&mut self, start: u64) {
+        let pos = self.inner.partition_point(|&(s, _)| s < start);
+        self.inner.remove(pos);
+    }
+
+    fn pop_first(&mut self) {
+        self.inner.remove(0);
+    }
+
+    fn put_range(&mut self, range: Range<u64>) {
+        let pos = self.inner.partition_point(|&(s, _)| s < range.start);
+        self.inner.insert(pos, (range.start, range.end));
+    }
+
+    fn clear(&mut self) {
+        self.inner.clear();
+    }
+}
+
+impl RangeStorage for BTreeRangeSet {
+    fn capacity(&self) -> usize {
+        self.capacity
+    }
+
+    fn len(&self) -> usize {
+        self.inner.len()
+    }
+
+    fn first_range(&self) -> Option<Range<u64>> {
+        self.inner.first_key_value().map(|(&s, &e)| s..e)
     }
 
     fn prev_to(&self, item: u64) -> Option<Range<u64>> {
@@ -353,6 +341,22 @@ impl BTreeRangeSet {
             .range((Bound::Included(item), Bound::Unbounded))
             .map(|(&s, &e)| s..e)
             .next()
+    }
+
+    fn remove(&mut self, start: u64) {
+        self.inner.remove(&start);
+    }
+
+    fn pop_first(&mut self) {
+        self.inner.pop_first();
+    }
+
+    fn put_range(&mut self, range: Range<u64>) {
+        self.inner.insert(range.start, range.end);
+    }
+
+    fn clear(&mut self) {
+        self.inner.clear();
     }
 }
 
@@ -395,6 +399,56 @@ impl std::fmt::Debug for RangeSet {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn range_set_matches_bounded_membership_model() {
+        for capacity in [0, 1, 2, 3, 4, 5, 8, usize::MAX] {
+            let mut actual = RangeSet::new(capacity);
+            let mut model = [false; 32];
+            let mut rng = 0x1234_5678_u32;
+            for step in 0..2048 {
+                rng = rng.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                let start = ((rng >> 16) % 32) as usize;
+                if step % 7 == 0 {
+                    actual.remove_until(start as u64);
+                    model[..=start].fill(false);
+                } else {
+                    let end =
+                        (start + ((rng >> 24) % 6) as usize).min(model.len());
+                    actual.insert(start as u64..end as u64);
+                    model[start..end].fill(true);
+                    let mut runs = model
+                        .split(|present| !present)
+                        .filter(|run| !run.is_empty())
+                        .count();
+                    for i in 0..model.len() {
+                        if runs <= capacity {
+                            break;
+                        }
+                        if model[i] {
+                            model[i] = false;
+                            if i + 1 == model.len() || !model[i + 1] {
+                                runs -= 1;
+                            }
+                        }
+                    }
+                }
+                let expected: Vec<_> = model
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, &present)| present.then_some(i as u64))
+                    .collect();
+                assert_eq!(
+                    actual.flatten().collect::<Vec<_>>(),
+                    expected,
+                    "capacity={capacity}, step={step}"
+                );
+                for (i, &present) in model.iter().enumerate() {
+                    assert_eq!(actual.contains(i as u64), present);
+                }
+            }
+        }
+    }
 
     #[test]
     fn contains_inline() {
