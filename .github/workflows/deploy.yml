@@ -23,7 +23,7 @@ jobs:
 
       - name: Resolve quarantined compiler
         id: compiler
-        uses: codeandsolder/ci-workflows/.github/actions/resolve-rust-toolchain@40ece87f7a2c127f4842e1cacb83447424e640f0 # main
+        uses: codeandsolder/ci-workflows/.github/actions/resolve-rust-toolchain@aa5d516e68e939b06e8a7ba5f3f7eb23e7763457 # main
 
       - name: Install repository compiler
         uses: dtolnay/rust-toolchain@0e28dd9a7764e5f83064112bb1f24025a14c313c
@@ -32,7 +32,7 @@ jobs:
           components: clippy,rustfmt
 
       - name: Setup mandatory sccache
-        uses: codeandsolder/ci-workflows/.github/actions/setup-sccache@40ece87f7a2c127f4842e1cacb83447424e640f0 # main
+        uses: codeandsolder/ci-workflows/.github/actions/setup-sccache@aa5d516e68e939b06e8a7ba5f3f7eb23e7763457 # main
         with:
           rust-toolchain: ${{ steps.compiler.outputs.channel }}
 
@@ -55,7 +55,7 @@ jobs:
 
       - name: Finalize mandatory sccache
         if: always()
-        uses: codeandsolder/ci-workflows/.github/actions/finalize-sccache@40ece87f7a2c127f4842e1cacb83447424e640f0 # main
+        uses: codeandsolder/ci-workflows/.github/actions/finalize-sccache@aa5d516e68e939b06e8a7ba5f3f7eb23e7763457 # main
 
   docker:
     if: github.event.release.prerelease == false
