@@ -1,4 +1,4 @@
-FROM rustlang/rust:nightly@sha256:f9661804a28dde1fbe3d2aed237fc93877a1e5850c5a42dfc354e443a6938354 as fuzz
+FROM rustlang/rust:nightly@sha256:c42f3bab84ecd2428b14c327f7ba1be87e479aff87faaf88f1ac1066b94d04b5 as fuzz
 
 WORKDIR /build
 
