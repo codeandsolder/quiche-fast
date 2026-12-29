@@ -203,7 +203,7 @@ jobs:
     strategy:
       matrix:
         target:
-          - "macos-15-intel"     # Intel (x86_64)
+          - "macos-26-intel" # renovate: github-runner
           - "macos-latest" # Apple Silicon (M1)
     runs-on: ${{ matrix.target }}
     steps:
