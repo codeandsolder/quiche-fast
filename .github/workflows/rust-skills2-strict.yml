@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   strict-rust:
-    uses: codeandsolder/ci-workflows/.github/workflows/rust-sccache.yml@866eddbb91c966042ad556bbe5d942e38422130a # main
+    uses: codeandsolder/ci-workflows/.github/workflows/rust-sccache.yml@ab842cf28b63be168bbb972604b0bc098b710884 # main
     with:
       command: ":"
       rustflags: ""
