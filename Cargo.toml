@@ -74,7 +74,7 @@ serde_json = { version = "1" }
 serde_with = { version = "3.20.0", default-features = false }
 tracing = { version = "0.1", default-features = false, features = ["std"] }
 tracing-log = "0.2"
-smallvec = { version = "1.10", default-features = false }
+smallvec = { version = "2.0", default-features = false }
 task-killswitch = { version = "0.2.1", path = "./task-killswitch" }
 thiserror = { version = "2" }
 jiff = { version = "1.0.1", default-features = false, features = ["std"] }
